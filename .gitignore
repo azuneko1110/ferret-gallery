@@ -35,3 +35,6 @@ src/lib/paraglide
 .env
 .env.*
 !.env.example
+
+# Server deployment secrets
+deploy/.env

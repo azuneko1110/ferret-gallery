@@ -1,0 +1,19 @@
+# Append this block to /opt/mortis-ai/deploy/Caddyfile (after the existing
+# {$DOMAIN} block). Change the hostname when switching to ferretgallery.com.
+new.ferretgallery.com {
+	request_body {
+		max_size 1MiB
+	}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+		-Server
+	}
+	reverse_proxy ferret-gallery:3000 {
+		lb_retries 0
+	}
+}

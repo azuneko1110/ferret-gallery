@@ -1,0 +1,12 @@
+.git
+node_modules
+build
+.svelte-kit
+.netlify
+src/lib/paraglide
+.env
+.env.*
+!.env.example
+deploy/.env
+*.log
+.DS_Store

@@ -1,0 +1,37 @@
+# Ferret Gallery production stack.
+# Runs beside mortis-ai on the same server and is reached only through
+# mortis-ai's existing Caddy, over the shared "proxy" network. No host ports.
+name: ferret-gallery
+
+services:
+  web:
+    build:
+      context: ..
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL in deploy/.env}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?Set VITE_SUPABASE_ANON_KEY in deploy/.env}
+    image: ferret-gallery:latest
+    restart: unless-stopped
+    environment:
+      # Public URL of the site; SvelteKit uses it for the form-action CSRF check.
+      ORIGIN: ${ORIGIN:?Set ORIGIN in deploy/.env, e.g. https://new.ferretgallery.com}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+    networks:
+      proxy:
+        aliases: [ferret-gallery]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true
+    # mortis-ai's Caddy network. Confirm with: sudo docker network ls
+    name: ${PROXY_NETWORK:-mortis-ai-production_proxy}
