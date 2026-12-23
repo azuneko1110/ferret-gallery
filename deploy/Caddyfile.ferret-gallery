@@ -1,6 +1,8 @@
-# Append this block to /opt/mortis-ai/deploy/Caddyfile (after the existing
-# {$DOMAIN} block). Change the hostname when switching to ferretgallery.com.
-new.ferretgallery.com {
+# Append these blocks to /opt/mortis-ai/deploy/Caddyfile (after the existing
+# {$DOMAIN} block). The site lives on www; the bare domain redirects to it.
+# ORIGIN in deploy/.env must match exactly: https://www.ferretgallery.app
+
+www.ferretgallery.app {
 	request_body {
 		max_size 1MiB
 	}
@@ -16,4 +18,8 @@ new.ferretgallery.com {
 	reverse_proxy ferret-gallery:3000 {
 		lb_retries 0
 	}
+}
+
+ferretgallery.app {
+	redir https://www.ferretgallery.app{uri} permanent
 }

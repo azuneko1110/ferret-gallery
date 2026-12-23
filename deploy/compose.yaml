@@ -14,7 +14,7 @@ services:
     restart: unless-stopped
     environment:
       # Public URL of the site; SvelteKit uses it for the form-action CSRF check.
-      ORIGIN: ${ORIGIN:?Set ORIGIN in deploy/.env, e.g. https://new.ferretgallery.com}
+      ORIGIN: ${ORIGIN:?Set ORIGIN in deploy/.env, e.g. https://www.ferretgallery.app}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
     networks:
       proxy:
