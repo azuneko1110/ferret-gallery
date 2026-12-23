@@ -1,0 +1,14 @@
+[build]
+command = "npm run build"
+publish = "build"
+
+# Baseline protective response headers. No Content-Security-Policy is set here on
+# purpose: the app loads images from the Supabase storage host and uses inlined
+# styles, so a policy would need to be authored and tested deliberately.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=(), payment=()"
