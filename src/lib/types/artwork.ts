@@ -2,6 +2,7 @@ export interface Artwork {
   id: string;
   title: string;
   image_url: string;
+  thumbnail_url: string | null;
   preview_url: string | null;
   description: string | null;
   tags: string[];

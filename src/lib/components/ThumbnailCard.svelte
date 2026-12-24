@@ -7,6 +7,7 @@
     id: string;
     title: string;
     image_url: string;
+    thumbnail_url?: string | null;
     tags: string[];
   }
 
@@ -23,8 +24,8 @@
     cardClick: { illustration: Illustration };
   }>();
 
-  // Falls back to the original if the resized thumbnail is unavailable.
-  let thumbSrc = thumbnailUrl(illustration.image_url);
+  // Stored 400px WebP; falls back to the original if it is missing or fails.
+  let thumbSrc = thumbnailUrl(illustration);
   const href = `/artwork/${illustration.id}`;
 
   let loaded = false;

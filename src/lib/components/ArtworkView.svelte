@@ -34,8 +34,8 @@
 
   // ---- Image stage ----------------------------------------------------------
 
-  const thumbSrc = thumbnailUrl(artwork.image_url);
-  const previewSrc = artwork.preview_url ?? previewUrl(artwork.image_url);
+  const thumbSrc = thumbnailUrl(artwork);
+  const previewSrc = previewUrl(artwork);
   let displaySrc = thumbSrc;
   let sharp = false;
   let imageFailed = false;
@@ -65,7 +65,7 @@
   }
 
   // thumb (cached from the grid) → 1200px preview → original if the resized
-  // preview is unavailable (e.g. storage image transforms switched off).
+  // preview is missing (works uploaded before variants were generated).
   function upgrade(url: string, onDone: () => void, onFail: () => void) {
     const img = new Image();
     img.decoding = 'async';

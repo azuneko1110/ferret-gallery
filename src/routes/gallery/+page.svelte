@@ -18,6 +18,7 @@
     id: string;
     title: string;
     image_url: string;
+    thumbnail_url: string | null;
     preview_url: string | null;
     description: string;
     tags: string[];
@@ -52,7 +53,7 @@
 
     const { data: dbData, error } = await supabase
       .from('illustrations')
-      .select('id, title, image_url, preview_url, description, tags, created_at')
+      .select('id, title, image_url, thumbnail_url, preview_url, description, tags, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -272,7 +273,7 @@
   function prefetchNeighbour(index: number) {
     const img = sortedImages[index];
     if (!img) return;
-    new Image().src = thumbnailUrl(img.image_url);
+    new Image().src = thumbnailUrl(img);
     loadDetails(img.id);
   }
 

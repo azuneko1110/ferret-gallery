@@ -1,22 +1,29 @@
 /**
- * Builds a WebP render-transform URL from a Supabase Storage public URL.
- * Render transforms never upscale, so requests larger than the original return the original size.
+ * Picks the best stored image for a given use.
+ *
+ * Supabase image transformations (/storage/v1/render/image) are not enabled for
+ * this project and return 403, so resized WebP variants are generated at upload
+ * time (see src/lib/server/imageVariants.ts) and stored as thumbnail_url /
+ * preview_url. When a variant is missing, the original image is used instead.
  */
-function transformedUrl(originalUrl: string, width: number, quality: number): string {
-  if (!originalUrl) return originalUrl;
-  return (
-    originalUrl.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') +
-    `?width=${width}&quality=${quality}&resize=contain&format=webp`
-  );
+
+export interface ImageSources {
+  image_url: string;
+  thumbnail_url?: string | null;
+  preview_url?: string | null;
 }
 
-export const THUMBNAIL_WIDTH = 400;
-export const PREVIEW_WIDTH = 1200;
-
-export function thumbnailUrl(originalUrl: string): string {
-  return transformedUrl(originalUrl, THUMBNAIL_WIDTH, 80);
+/** Rows written before self-generated variants stored a render-endpoint URL here. */
+function isStoredVariant(url: string | null | undefined): url is string {
+  return !!url && !url.includes('/storage/v1/render/image/');
 }
 
-export function previewUrl(originalUrl: string): string {
-  return transformedUrl(originalUrl, PREVIEW_WIDTH, 80);
+/** ~400px WebP for grids and cards. */
+export function thumbnailUrl(image: ImageSources): string {
+  return isStoredVariant(image.thumbnail_url) ? image.thumbnail_url : image.image_url;
+}
+
+/** ~1200px WebP for detail views. */
+export function previewUrl(image: ImageSources): string {
+  return isStoredVariant(image.preview_url) ? image.preview_url : image.image_url;
 }

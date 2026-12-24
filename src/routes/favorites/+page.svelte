@@ -13,6 +13,7 @@
     id: string;
     title: string;
     image_url: string;
+    thumbnail_url: string | null;
     description: string;
     tags: string[];
   }
@@ -36,7 +37,7 @@
 
     const { data: imgData, error } = await supabase
       .from('illustrations')
-      .select('id, title, image_url, description, tags')
+      .select('id, title, image_url, thumbnail_url, description, tags')
       .in('id', favIds)
       .order('created_at', { ascending: false });
 
