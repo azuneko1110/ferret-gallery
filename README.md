@@ -36,7 +36,7 @@ Supabase image transformations are not enabled for this project (the
 `/storage/v1/render/image` endpoint returns 403 `FeatureNotEnabled`), so the app
 generates its own resized WebP variants with [sharp](https://sharp.pixelplumbing.com/):
 
-- `thumbnail_url` — ~400px wide, used by grids, cards and notifications
+- `thumbnail_url` — ~480px wide, used by grids, cards and notifications
 - `preview_url` — ~1200px wide, used by the detail views
 
 They are created in `/api/upload-complete` (`src/lib/server/imageVariants.ts`) and

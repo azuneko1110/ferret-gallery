@@ -14,7 +14,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export const BUCKET = 'illustrations';
 
 export const VARIANTS = {
-  thumbnail: { width: 400, quality: 80, suffix: 'thumb' },
+  // ~2x the widest grid column on a typical screen, so cards stay sharp on retina.
+  thumbnail: { width: 480, quality: 75, suffix: 'thumb' },
   preview: { width: 1200, quality: 80, suffix: 'preview' },
 } as const;
 
