@@ -142,6 +142,8 @@
   "nav_language": "语言",
   "nav_account": "账户菜单",
   "nav_menu": "菜单",
+  "nav_search": "搜索",
+  "nav_search_close": "关闭搜索",
   "gallery_count": "共 {count} 件作品",
   "gallery_all_tags": "全部标签",
   "gallery_tag_search": "搜索标签…",

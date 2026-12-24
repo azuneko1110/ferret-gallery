@@ -143,6 +143,8 @@
   "nav_language": "Sprache",
   "nav_account": "Kontomenü",
   "nav_menu": "Menü",
+  "nav_search": "Suchen",
+  "nav_search_close": "Suche schließen",
   "gallery_count": "{count} Werke",
   "gallery_all_tags": "Alle Tags",
   "gallery_tag_search": "Tags suchen…",

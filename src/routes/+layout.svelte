@@ -1,11 +1,12 @@
 <script lang="ts">
   import '../app.css';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { page } from '$app/stores';
-  import { afterNavigate } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import * as m from '$lib/paraglide/messages';
   import { locales, setLocale, getLocale } from '$lib/paraglide/runtime';
   import { theme } from '$lib/stores/theme';
+  import { gallerySearch } from '$lib/stores/search';
 
   import ferretLogo from '../assets/ferret_logo.png';
   import NotificationBell from '$lib/components/NotificationBell.svelte';
@@ -55,52 +56,159 @@
     if (openMenu && !inside) openMenu = null;
   }
 
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') openMenu = null;
+  // ---- Search (lives in the header so it stays reachable while scrolling) --
+  let searchOpen = false; // compact (below lg) search mode
+  let desktopInput: HTMLInputElement;
+  let compactInput: HTMLInputElement;
+  let innerWidth = 0;
+
+  function ensureOnGallery() {
+    if (!pathname.startsWith('/gallery')) goto('/gallery', { keepFocus: true, noScroll: true });
   }
 
-  afterNavigate(() => (openMenu = null));
-  onMount(() => theme.sync());
+  async function openSearch() {
+    openMenu = null;
+    if (innerWidth >= 1024) {
+      desktopInput?.focus();
+      return;
+    }
+    searchOpen = true;
+    await tick();
+    compactInput?.focus();
+  }
+
+  function closeSearch() {
+    searchOpen = false;
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      openMenu = null;
+      if (searchOpen) closeSearch();
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    const typing = target?.closest('input, textarea, select, [contenteditable="true"]');
+    if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
+      e.preventDefault();
+      openSearch();
+    }
+  }
+
+  // Lift the bar off the page only once content scrolls underneath it.
+  let scrolled = false;
+  function handleScroll() {
+    scrolled = window.scrollY > 8;
+  }
+
+  afterNavigate(() => {
+    openMenu = null;
+    if (!pathname.startsWith('/gallery')) gallerySearch.set('');
+  });
+  onMount(() => {
+    theme.sync();
+    handleScroll();
+  });
 </script>
 
-<svelte:window on:click={handleWindowClick} on:keydown={handleKeydown} />
+<svelte:window bind:innerWidth on:click={handleWindowClick} on:keydown={handleKeydown} on:scroll|passive={handleScroll} />
 
 <div class="flex min-h-screen flex-col bg-gray-50">
   <header class="sticky top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4">
     <nav
-      class="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto] items-center rounded-full border border-gray-200/70 bg-white/75 pl-2 pr-2 shadow-float backdrop-blur-xl backdrop-saturate-150 md:grid-cols-[1fr_auto_1fr]"
+      class="relative mx-auto grid h-14 max-w-7xl grid-cols-[auto_1fr] items-center gap-2 rounded-full border bg-white/80 pl-1.5 pr-2 backdrop-blur-xl backdrop-saturate-150 transition-[box-shadow,border-color,background-color] duration-300 md:grid-cols-[1fr_auto_1fr] {scrolled
+        ? 'border-gray-200/80 shadow-float'
+        : 'border-gray-200/60 shadow-soft'}"
       aria-label="Main"
     >
-      <!-- Brand -->
-      <a href="/gallery" class="group flex items-center gap-2.5 justify-self-start rounded-full pr-3" aria-label="Ferret Gallery home">
-        <img
-          src={ferretLogo}
-          alt=""
-          class="h-10 w-10 rounded-full bg-gray-100 object-contain transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105"
-        />
-        <span class="hidden text-[15px] font-semibold tracking-tight text-gray-900 sm:inline">
-          Ferret<span class="text-gray-400">&thinsp;Gallery</span>
+      <!-- Brand: logo + lowercase wordmark -->
+      <a
+        href="/gallery"
+        class="group flex items-center gap-2 justify-self-start rounded-full pr-2"
+        aria-label="Ferret Gallery home"
+      >
+        <span
+          class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent-200 via-accent-100 to-white p-[2px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105"
+        >
+          <img src={ferretLogo} alt="" class="h-full w-full rounded-full bg-white object-contain" />
+        </span>
+        <span class="flex flex-col leading-none">
+          <span class="text-[19px] font-bold tracking-[-0.04em] text-gray-900">
+            ferret<span class="text-accent-500">.</span>
+          </span>
+          <span class="mt-1 hidden text-[10px] font-medium uppercase tracking-[0.18em] text-gray-400 sm:block">
+            illustrations
+          </span>
         </span>
       </a>
 
       <!-- Primary links (desktop) -->
-      <div class="hidden items-center gap-0.5 rounded-full bg-gray-100/70 p-1 md:flex">
+      <div class="hidden items-center gap-7 md:flex">
         {#each links as link (link.href)}
           {@const active = isActive(link.href, pathname)}
           <a
             href={link.href}
             aria-current={active ? 'page' : undefined}
-            class="rounded-full px-4 py-1.5 text-sm transition-all duration-200 {active
-              ? 'bg-white font-medium text-gray-900 shadow-soft'
-              : 'text-gray-500 hover:text-gray-900'}"
+            class="group relative py-2 text-[15px] tracking-tight transition-colors duration-200 {active
+              ? 'font-semibold text-gray-900'
+              : 'font-medium text-gray-500 hover:text-gray-900'}"
           >
             {link.label}
+            <span
+              class="absolute -bottom-0.5 left-1/2 h-[3px] -translate-x-1/2 rounded-full transition-all duration-300 {active
+                ? 'w-4 bg-accent-500'
+                : 'w-0 bg-gray-300 group-hover:w-2.5'}"
+              aria-hidden="true"
+            ></span>
           </a>
         {/each}
       </div>
 
       <!-- Actions -->
-      <div class="flex items-center gap-1 justify-self-end">
+      <div class="flex min-w-0 items-center justify-end gap-0.5 justify-self-stretch md:justify-self-end">
+        <!-- Search (lg+: always-visible field) -->
+        <label class="relative mr-1 hidden w-60 lg:block">
+          <span class="sr-only">{m.gallery_search_placeholder()}</span>
+          <svg
+            class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            bind:this={desktopInput}
+            type="search"
+            bind:value={$gallerySearch}
+            on:input={ensureOnGallery}
+            placeholder={m.gallery_search_placeholder()}
+            class="peer h-9 w-full rounded-full border border-transparent bg-gray-100/80 pl-9 pr-12 text-sm text-gray-900 transition-[background-color,border-color,box-shadow] duration-200 placeholder:text-gray-400 hover:bg-gray-100 focus:border-gray-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent-400/15 focus-visible:ring-offset-0 [&::-webkit-search-cancel-button]:hidden"
+          />
+          <kbd
+            class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-gray-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-gray-400 peer-focus:opacity-0"
+          >
+            ⌘K
+          </kbd>
+        </label>
+
+        <!-- Search (below lg: icon that expands the bar into a field) -->
+        <button
+          type="button"
+          on:click={openSearch}
+          class="btn-icon lg:hidden"
+          aria-label={m.nav_search()}
+          title={m.nav_search()}
+        >
+          <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+          {#if $gallerySearch}<span class="absolute ml-5 -mt-5 h-2 w-2 rounded-full bg-accent-500"></span>{/if}
+        </button>
+
         {#if isAdmin}
           <div class="hidden sm:block">
             <NotificationBell {isAdmin} initialUnreadCount={data?.unreadNotifications ?? 0} />
@@ -159,7 +267,7 @@
           {/if}
         </button>
 
-        <!-- Account -->
+        <!-- Account (desktop) -->
         {#if isLoggedIn}
           <div class="relative hidden md:block" data-menu-root>
             <button
@@ -193,22 +301,27 @@
             {/if}
           </div>
         {:else}
-          <a href="/login" class="btn-primary ml-1 hidden px-5 sm:inline-flex">
+          <a href="/login" class="btn-primary ml-1 h-9 px-4 sm:px-5">
             {m.nav_login()}
           </a>
         {/if}
 
-        <!-- Mobile menu -->
+        <!-- Mobile menu (logged in: the avatar opens it) -->
         <div class="relative md:hidden" data-menu-root>
           <button
             type="button"
             on:click={() => toggleMenu('mobile')}
-            class="btn-icon"
+            class={isLoggedIn
+              ? 'ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-gray-900 text-sm font-semibold text-white ring-2 ring-transparent transition-all duration-200 ' +
+                (openMenu === 'mobile' ? 'ring-accent-300/70' : '')
+              : 'btn-icon'}
             aria-label={m.nav_menu()}
             aria-haspopup="menu"
             aria-expanded={openMenu === 'mobile'}
           >
-            {#if openMenu === 'mobile'}
+            {#if isLoggedIn}
+              {initial}
+            {:else if openMenu === 'mobile'}
               <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                 <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -260,9 +373,8 @@
                 {/each}
               </div>
 
-              <div class="my-2 h-px bg-gray-100"></div>
-
               {#if isLoggedIn}
+                <div class="my-2 h-px bg-gray-100"></div>
                 <div class="flex items-center gap-3 px-3 py-1.5">
                   <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold text-white">
                     {initial}
@@ -272,13 +384,36 @@
                     <button type="submit" class="btn-secondary px-3 py-1.5 text-xs">{m.nav_logout()}</button>
                   </form>
                 </div>
-              {:else}
-                <a href="/login" class="btn-primary w-full py-2.5">{m.nav_login()}</a>
               {/if}
             </div>
           {/if}
         </div>
       </div>
+
+      <!-- Compact search mode: the whole bar becomes a search field -->
+      {#if searchOpen}
+        <div class="absolute inset-0 z-10 flex animate-pop-in items-center gap-2 rounded-full bg-white pl-4 pr-2 lg:hidden">
+          <svg class="h-[18px] w-[18px] shrink-0 text-gray-400" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            bind:this={compactInput}
+            type="search"
+            enterkeyhint="search"
+            bind:value={$gallerySearch}
+            on:input={ensureOnGallery}
+            on:keydown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), closeSearch())}
+            placeholder={m.gallery_search_placeholder()}
+            class="h-full min-w-0 flex-1 bg-transparent text-[15px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-search-cancel-button]:hidden"
+          />
+          <button type="button" on:click={closeSearch} class="btn-icon shrink-0" aria-label={m.nav_search_close()}>
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      {/if}
     </nav>
   </header>
 
