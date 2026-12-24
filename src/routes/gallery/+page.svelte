@@ -1,6 +1,7 @@
 <script lang="ts">
   import { supabase } from '$lib/supabase/client';
   import { favorites } from '$lib/stores/favorites';
+  import { gallerySearch } from '$lib/stores/search';
   import { onMount, tick } from 'svelte';
   import { browser } from '$app/environment';
   import { page } from '$app/stores';
@@ -31,7 +32,6 @@
   const sortModes: SortMode[] = ['newest', 'top', 'random'];
 
   let images: Illustration[] = [];
-  let searchQuery = '';
   let selectedTags: Set<string> = new Set();
   let sortMode: SortMode = 'newest';
   let shuffleOrder: Map<string, number> = new Map();
@@ -126,12 +126,12 @@
 
   function clearFilters() {
     selectedTags = new Set();
-    searchQuery = '';
+    gallerySearch.set('');
   }
 
   // ---- Filter + sort ------------------------------------------------------
 
-  $: query = searchQuery.trim().toLowerCase();
+  $: query = $gallerySearch.trim().toLowerCase();
   $: filteredImages = images.filter((img) => {
     const matchesSearch =
       query === '' ||
@@ -373,25 +373,6 @@
       </p>
     </div>
 
-    <label class="relative block w-full sm:w-80">
-      <span class="sr-only">{m.gallery_search_placeholder()}</span>
-      <svg
-        class="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-gray-400"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        viewBox="0 0 24 24"
-      >
-        <circle cx="11" cy="11" r="7" />
-        <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
-      </svg>
-      <input
-        type="search"
-        bind:value={searchQuery}
-        placeholder={m.gallery_search_placeholder()}
-        class="input-field rounded-full py-2.5 pl-10 pr-4"
-      />
-    </label>
   </div>
 </section>
 

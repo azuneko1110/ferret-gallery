@@ -142,6 +142,8 @@
   "nav_language": "Language",
   "nav_account": "Account menu",
   "nav_menu": "Menu",
+  "nav_search": "Search",
+  "nav_search_close": "Close search",
   "gallery_count": "{count} works",
   "gallery_all_tags": "All tags",
   "gallery_tag_search": "Search tags…",
