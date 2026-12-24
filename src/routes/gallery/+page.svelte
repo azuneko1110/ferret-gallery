@@ -16,6 +16,7 @@
     id: string;
     title: string;
     image_url: string;
+    thumbnail_url: string | null;
     preview_url: string | null;
     description: string;
     tags: string[];
@@ -53,7 +54,7 @@
 
     const { data: dbData, error } = await supabase
       .from('illustrations')
-      .select('id, title, image_url, preview_url, description, tags')
+      .select('id, title, image_url, thumbnail_url, preview_url, description, tags')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -290,8 +291,8 @@
     >
       <div class="relative">
         <ProgressiveImage
-          previewSrc={selectedImage.preview_url ?? previewUrl(selectedImage.image_url)}
-          placeholderSrc={thumbnailUrl(selectedImage.image_url)}
+          previewSrc={previewUrl(selectedImage)}
+          placeholderSrc={thumbnailUrl(selectedImage)}
           alt={selectedImage.title}
           loadingLabel={m.image_loading()}
           errorLabel={m.image_error()}

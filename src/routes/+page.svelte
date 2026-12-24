@@ -14,6 +14,7 @@
     id: string;
     title: string;
     image_url: string;
+    thumbnail_url: string | null;
     tags: string[];
   }
 
@@ -33,7 +34,7 @@
 
     const { data: dbData, error } = await supabase
       .from('illustrations')
-      .select('id, title, image_url, tags')
+      .select('id, title, image_url, thumbnail_url, tags')
       .limit(10);
 
     if (!error && dbData) {

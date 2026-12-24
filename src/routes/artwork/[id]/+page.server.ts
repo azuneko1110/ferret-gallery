@@ -7,7 +7,7 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
 
   const { data: artwork, error: err } = await supabase
     .from('illustrations')
-    .select('id, title, image_url, preview_url, description, tags, created_at')
+    .select('id, title, image_url, thumbnail_url, preview_url, description, tags, created_at')
     .eq('id', params.id)
     .maybeSingle();
 

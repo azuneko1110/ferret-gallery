@@ -12,6 +12,7 @@
     id: string;
     title: string;
     image_url: string;
+    thumbnail_url: string | null;
     description: string;
     tags: string[];
   }
@@ -35,7 +36,7 @@
 
     const { data: imgData, error } = await supabase
       .from('illustrations')
-      .select('id, title, image_url, description, tags')
+      .select('id, title, image_url, thumbnail_url, description, tags')
       .in('id', favIds)
       .order('created_at', { ascending: false });
 
@@ -92,7 +93,7 @@
 
     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {#each favoriteImages as image (image.id)}
-        {@const thumbSrc = thumbnailUrl(image.image_url)}
+        {@const thumbSrc = thumbnailUrl(image)}
         <a
           href="/gallery"
           class="group overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-colors duration-200 hover:border-gray-400"

@@ -30,6 +30,45 @@ npm run dev
 npm run build
 ```
 
+## Image variants (thumbnails / previews)
+
+Supabase image transformations are not enabled for this project (the
+`/storage/v1/render/image` endpoint returns 403 `FeatureNotEnabled`), so the app
+generates its own resized WebP variants with [sharp](https://sharp.pixelplumbing.com/):
+
+- `thumbnail_url` — ~400px wide, used by grids, cards and notifications
+- `preview_url` — ~1200px wide, used by the detail views
+
+They are created in `/api/upload-complete` (`src/lib/server/imageVariants.ts`) and
+stored next to the original, e.g. `uploads/<name>.thumb.webp` and
+`uploads/<name>.preview.webp`. If a variant is missing the UI falls back to the
+original image. The `thumbnail_url` column comes from migration
+`20261223120000_add_thumbnail_url_to_illustrations.sql`; apply it before deploying.
+
+### Backfilling existing illustrations
+
+Illustrations uploaded before this change have no stored variants. Generate
+them once with the backfill script (Node 22.18+). It needs the **service role
+key**; put it in your local, git-ignored `.env` and never commit it:
+
+```bash
+# .env
+VITE_SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<service role key>
+```
+
+```bash
+node --env-file=.env scripts/backfill-thumbnails.ts --dry-run
+```
+
+```bash
+node --env-file=.env scripts/backfill-thumbnails.ts
+```
+
+Flags: `--dry-run` (list rows only), `--force` (regenerate every row),
+`--limit=N`. The script only touches rows without stored variants by default
+and is safe to re-run.
+
 ## Project Structure
 
 ```

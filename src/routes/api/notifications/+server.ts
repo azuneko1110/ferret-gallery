@@ -1,6 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
+import { thumbnailUrl } from '$lib/utils/imageUrl';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,12 +85,12 @@ export const GET: RequestHandler = async ({ url, locals, cookies }) => {
   const illustrationIds = [...new Set(rows.map((r) => r.illustration_id))];
   const { data: artworks } = await supabase
     .from('illustrations')
-    .select('id, title, image_url')
+    .select('id, title, image_url, thumbnail_url')
     .in('id', illustrationIds);
 
   const artworkMap = new Map<string, { title: string; image_url: string }>();
   for (const a of artworks ?? []) {
-    artworkMap.set(a.id, { title: a.title, image_url: a.image_url });
+    artworkMap.set(a.id, { title: a.title, image_url: thumbnailUrl(a) });
   }
 
   const notifications: NotificationRow[] = rows.map((r) => {

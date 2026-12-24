@@ -11,6 +11,7 @@
     id: string;
     title: string;
     image_url: string;
+    thumbnail_url?: string | null;
     tags: string[];
   }
 
@@ -24,7 +25,7 @@
 
   const dispatch = createEventDispatcher();
 
-  const thumbSrc = thumbnailUrl(illustration.image_url);
+  const thumbSrc = thumbnailUrl(illustration);
 
   function handleFavorite(e: Event) {
     e.stopPropagation();

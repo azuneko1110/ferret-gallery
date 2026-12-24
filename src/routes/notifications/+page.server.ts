@@ -1,6 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { createServerClient } from '$lib/supabase/server';
 import { redirect, fail } from '@sveltejs/kit';
+import { thumbnailUrl } from '$lib/utils/imageUrl';
 
 export const load: PageServerLoad = async ({ locals, cookies, url }) => {
   if (!locals.user || locals.role !== 'admin') {
@@ -38,12 +39,12 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
   const illustrationIds = [...new Set((rows ?? []).map((r) => r.illustration_id))];
   const { data: artworks } = await supabase
     .from('illustrations')
-    .select('id, title, image_url')
+    .select('id, title, image_url, thumbnail_url')
     .in('id', illustrationIds);
 
   const artworkMap = new Map<string, { title: string; image_url: string }>();
   for (const a of artworks ?? []) {
-    artworkMap.set(a.id, { title: a.title, image_url: a.image_url });
+    artworkMap.set(a.id, { title: a.title, image_url: thumbnailUrl(a) });
   }
 
   const notifications = (rows ?? []).map((r) => {

@@ -303,9 +303,9 @@
     <div class="relative">
       <div class="sticky top-20 overflow-hidden rounded-2xl border border-gray-200 bg-gray-50">
         <ProgressiveImage
-          previewSrc={data.artwork.preview_url ?? previewUrl(data.artwork.image_url)}
+          previewSrc={previewUrl(data.artwork)}
           fullSrc={data.artwork.image_url}
-          placeholderSrc={thumbnailUrl(data.artwork.image_url)}
+          placeholderSrc={thumbnailUrl(data.artwork)}
           alt={data.artwork.title}
           loadingLabel={m.image_loading()}
           errorLabel={m.image_error()}
@@ -526,9 +526,9 @@
     <div class="relative mb-6">
       <div class="overflow-hidden rounded-2xl border border-gray-200 bg-gray-50">
         <ProgressiveImage
-          previewSrc={data.artwork.preview_url ?? previewUrl(data.artwork.image_url)}
+          previewSrc={previewUrl(data.artwork)}
           fullSrc={data.artwork.image_url}
-          placeholderSrc={thumbnailUrl(data.artwork.image_url)}
+          placeholderSrc={thumbnailUrl(data.artwork)}
           alt={data.artwork.title}
           loadingLabel={m.image_loading()}
           errorLabel={m.image_error()}

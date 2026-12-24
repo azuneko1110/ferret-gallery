@@ -1,7 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
-import { previewUrl } from '$lib/utils/imageUrl';
+import { generateVariantsFor } from '$lib/server/imageVariants';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,19 +92,38 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
     throw error(400, 'Invalid image URL.');
   }
 
+  // Supabase image transforms are not enabled for this project, so resized
+  // WebP variants are generated here. A failure is not fatal: the row is saved
+  // without them, the UI falls back to the original, and
+  // scripts/backfill-thumbnails.ts can fill them in later.
+  let thumbnailUrl: string | null = null;
+  let previewUrl: string | null = null;
+  let variantPaths: string[] = [];
+  try {
+    const variants = await generateVariantsFor(supabase, storagePath);
+    if (isOwnStorageUrl(variants.thumbnailUrl) && isOwnStorageUrl(variants.previewUrl)) {
+      thumbnailUrl = variants.thumbnailUrl;
+      previewUrl = variants.previewUrl;
+    }
+    variantPaths = variants.paths;
+  } catch (variantErr) {
+    console.error('Image variant generation failed:', variantErr);
+  }
+
   const { error: dbError } = await supabase.from('illustrations').insert({
     title,
     description: descStr || null,
     tags: tagsArray,
     storage_path: storagePath,
     image_url: imageUrl,
-    preview_url: previewUrl(imageUrl),
+    thumbnail_url: thumbnailUrl,
+    preview_url: previewUrl,
   });
 
   if (dbError) {
     console.error('Illustration insert failed:', dbError);
-    // Clean up the orphaned storage object
-    await supabase.storage.from('illustrations').remove([storagePath]);
+    // Clean up the orphaned storage objects
+    await supabase.storage.from('illustrations').remove([storagePath, ...variantPaths]);
     throw error(400, 'Could not save the artwork record.');
   }
 
