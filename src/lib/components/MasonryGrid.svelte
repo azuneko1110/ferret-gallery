@@ -8,9 +8,9 @@
   let innerWidth = 0;
 
   $: columnCount = innerWidth >= 1280 ? 5 : innerWidth >= 1024 ? 4 : innerWidth >= 640 ? 3 : 2;
-  $: columns = items.reduce<T[][]>(
-    (cols, item, i) => {
-      cols[i % columnCount].push(item);
+  $: columns = items.reduce<{ item: T; index: number }[][]>(
+    (cols, item, index) => {
+      cols[index % columnCount].push({ item, index });
       return cols;
     },
     Array.from({ length: columnCount }, () => []),
@@ -22,9 +22,9 @@
 <div class="flex gap-3 sm:gap-4">
   {#each columns as column, c (c)}
     <div class="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
-      {#each column as item (item.id)}
+      {#each column as { item, index } (item.id)}
         <div class="animate-card-in">
-          <slot {item} />
+          <slot {item} {index} />
         </div>
       {/each}
     </div>

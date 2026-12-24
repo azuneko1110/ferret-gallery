@@ -18,7 +18,7 @@ function isStoredVariant(url: string | null | undefined): url is string {
   return !!url && !url.includes('/storage/v1/render/image/');
 }
 
-/** ~400px WebP for grids and cards. */
+/** ~480px WebP for grids and cards. */
 export function thumbnailUrl(image: ImageSources): string {
   return isStoredVariant(image.thumbnail_url) ? image.thumbnail_url : image.image_url;
 }

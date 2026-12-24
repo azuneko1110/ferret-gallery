@@ -1,5 +1,5 @@
 /**
- * One-off backfill: generates the ~400px thumbnail and ~1200px preview WebP
+ * One-off backfill: generates the ~480px thumbnail and ~1200px preview WebP
  * variants for illustrations uploaded before the app generated them itself, and
  * stores their public URLs in thumbnail_url / preview_url.
  *

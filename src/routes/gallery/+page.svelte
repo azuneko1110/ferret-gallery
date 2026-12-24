@@ -632,9 +632,10 @@
       {/if}
     </div>
   {:else}
-    <MasonryGrid items={sortedImages} let:item={image}>
+    <MasonryGrid items={sortedImages} let:item={image} let:index>
       <ThumbnailCard
         illustration={image}
+        priority={index < 8}
         {isLoggedIn}
         isFavorited={$favorites.includes(image.id)}
         tags={cardTags(image)}

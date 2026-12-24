@@ -18,6 +18,8 @@
   export let ratingCount = 0;
   /** Tags to show on the card (callers drop tags that every work has). */
   export let tags: string[] = illustration.tags;
+  /** Above-the-fold cards load immediately instead of lazily. */
+  export let priority = false;
 
   const dispatch = createEventDispatcher<{
     favorite: { id: string; event: Event };
@@ -75,7 +77,8 @@
       <img
         src={thumbSrc}
         alt={illustration.title}
-        loading="lazy"
+        loading={priority ? 'eager' : 'lazy'}
+        fetchpriority={priority ? 'high' : 'auto'}
         decoding="async"
         on:load={() => (loaded = true)}
         on:error={() => {
