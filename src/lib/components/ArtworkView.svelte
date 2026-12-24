@@ -558,7 +558,7 @@
       {/if}
 
       <!-- Rating -->
-      <section class="mt-6 rounded-2xl bg-gray-50 p-4 ring-1 ring-inset ring-gray-200/60">
+      <section id="rating" class="mt-6 scroll-mt-6 rounded-2xl bg-gray-50 p-4 ring-1 ring-inset ring-gray-200/60">
         <div class="mb-2.5 flex items-center justify-between">
           <h2 class="text-sm font-medium text-gray-900">{m.rating_title()}</h2>
           {#if userRating}
@@ -584,7 +584,7 @@
       </section>
 
       <!-- Comments -->
-      <section class="mt-7">
+      <section id="comments" class="mt-7 scroll-mt-6">
         <h2 class="mb-4 flex items-baseline gap-2 text-base font-semibold text-gray-900">
           {m.comments_title()}
           {#if detailsReady}<span class="text-sm font-normal tabular-nums text-gray-400">{comments.length}</span>{/if}
