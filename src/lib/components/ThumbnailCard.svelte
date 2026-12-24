@@ -23,7 +23,8 @@
     cardClick: { illustration: Illustration };
   }>();
 
-  const thumbSrc = thumbnailUrl(illustration.image_url);
+  // Falls back to the original if the resized thumbnail is unavailable.
+  let thumbSrc = thumbnailUrl(illustration.image_url);
   const href = `/artwork/${illustration.id}`;
 
   let loaded = false;
@@ -50,7 +51,7 @@
   $: visibleTags = tags.slice(0, 2);
 </script>
 
-<article class="group relative transition-transform duration-300 ease-out hover:-translate-y-0.5">
+<article data-artwork-id={illustration.id} class="group relative transition-transform duration-300 ease-out hover:-translate-y-0.5">
   <a
     {href}
     on:click={handleClick}
@@ -76,7 +77,10 @@
         loading="lazy"
         decoding="async"
         on:load={() => (loaded = true)}
-        on:error={() => (failed = true)}
+        on:error={() => {
+          if (thumbSrc !== illustration.image_url) thumbSrc = illustration.image_url;
+          else failed = true;
+        }}
         class="block h-auto w-full scale-[1.015] transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.04] {loaded
           ? 'opacity-100'
           : 'opacity-0'}"

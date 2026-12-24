@@ -1,15 +1,16 @@
 <script lang="ts">
   import { supabase } from '$lib/supabase/client';
   import { favorites } from '$lib/stores/favorites';
-  import { onMount } from 'svelte';
-  import { goto, preloadData } from '$app/navigation';
+  import { onMount, tick } from 'svelte';
+  import { browser } from '$app/environment';
+  import { page } from '$app/stores';
+  import { preloadData, pushState, replaceState } from '$app/navigation';
   import * as m from '$lib/paraglide/messages';
   import ThumbnailCard from '$lib/components/ThumbnailCard.svelte';
   import MasonryGrid from '$lib/components/MasonryGrid.svelte';
-  import Tag from '$lib/components/Tag.svelte';
-  import StarRating from '$lib/components/StarRating.svelte';
-  import ProgressiveImage from '$lib/components/ProgressiveImage.svelte';
-  import { previewUrl, thumbnailUrl } from '$lib/utils/imageUrl';
+  import ArtworkView from '$lib/components/ArtworkView.svelte';
+  import { thumbnailUrl } from '$lib/utils/imageUrl';
+  import type { ArtworkDetails } from '$lib/types/artwork';
 
   export let data;
 
@@ -34,12 +35,9 @@
   let sortMode: SortMode = 'newest';
   let shuffleOrder: Map<string, number> = new Map();
 
-  let selectedImage: Illustration | null = null;
   let isLoading = true;
   let loadError = false;
-  let commentCounts: Record<string, number> = {};
   let ratingAggregates: Record<string, { average: number; count: number }> = {};
-  let modalShareCopied = false;
 
   let openPanel: 'tags' | 'sort' | null = null;
   let tagSearch = '';
@@ -62,7 +60,6 @@
       loadError = true;
     } else {
       images = dbData || [];
-      loadCommentCounts();
       loadRatingAggregates();
     }
     isLoading = false;
@@ -84,20 +81,6 @@
       }
     } catch {
       // non-critical — ratings just won't show
-    }
-  }
-
-  async function loadCommentCounts() {
-    if (images.length === 0) return;
-    const ids = images.map((img) => img.id).join(',');
-    try {
-      const res = await fetch(`/api/comment-counts?ids=${ids}`);
-      if (res.ok) {
-        const body = await res.json();
-        commentCounts = body.counts ?? {};
-      }
-    } catch {
-      // non-critical — counts just won't show
     }
   }
 
@@ -215,7 +198,6 @@
   function handleWindowKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       if (openPanel) openPanel = null;
-      else if (selectedImage) closeModal();
     }
   }
 
@@ -229,46 +211,144 @@
     toggleFavorite(e.detail.id, e.detail.event);
   }
 
-  function openModal(image: Illustration) {
-    selectedImage = image;
-    modalShareCopied = false;
+  // ---- Lightbox -------------------------------------------------------------
+  // Shallow routing: opening an artwork pushes /artwork/<id> onto the history
+  // with page.state.artworkId, so the URL is shareable, a reload lands on the
+  // full artwork page, and the browser back button closes the lightbox.
+
+  let detailsCache: Record<string, ArtworkDetails> = {};
+  const inflight = new Set<string>();
+  let aspects: Record<string, number> = {};
+  let closeResolver: (() => void) | null = null;
+
+  const reduceMotion = browser && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canTransition = () =>
+    browser && !reduceMotion && typeof document.startViewTransition === 'function';
+
+  $: openId = $page.state.artworkId ?? null;
+  $: current = openId ? (images.find((img) => img.id === openId) ?? null) : null;
+  $: openIndex = openId ? sortedImages.findIndex((img) => img.id === openId) : -1;
+
+  $: if (openId) {
+    loadDetails(openId);
+    prefetchNeighbour(openIndex - 1);
+    prefetchNeighbour(openIndex + 1);
   }
 
-  function closeModal() {
-    selectedImage = null;
+  $: if (browser) document.documentElement.style.overflow = current ? 'hidden' : '';
+
+  // Finish a pending close transition once the lightbox has unmounted.
+  $: if (!openId && closeResolver) {
+    const resolve = closeResolver;
+    closeResolver = null;
+    tick().then(resolve);
   }
 
-  function goToArtwork(id: string) {
-    selectedImage = null;
-    goto(`/artwork/${id}`);
-  }
-
-  async function modalShare(e: Event) {
-    e.stopPropagation();
-    if (!selectedImage) return;
-    const url = `${window.location.origin}/artwork/${selectedImage.id}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ url, title: selectedImage.title });
-      } catch {
-        // user cancelled
+  async function loadDetails(id: string) {
+    if (detailsCache[id] || inflight.has(id)) return;
+    inflight.add(id);
+    try {
+      const result = await preloadData(`/artwork/${id}`);
+      if (result.type === 'loaded' && result.status === 200) {
+        const d = result.data as Partial<ArtworkDetails>;
+        detailsCache = {
+          ...detailsCache,
+          [id]: {
+            favoriteCount: d.favoriteCount ?? 0,
+            comments: d.comments ?? [],
+            ratingAverage: d.ratingAverage ?? 0,
+            ratingCount: d.ratingCount ?? 0,
+            userRating: d.userRating ?? null,
+          },
+        };
       }
-    } else {
-      try {
-        await navigator.clipboard.writeText(url);
-        modalShareCopied = true;
-        setTimeout(() => (modalShareCopied = false), 2000);
-      } catch {
-        const input = document.createElement('input');
-        input.value = url;
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        document.body.removeChild(input);
-        modalShareCopied = true;
-        setTimeout(() => (modalShareCopied = false), 2000);
-      }
+    } catch {
+      // the panel keeps its loading state; the full page still works
+    } finally {
+      inflight.delete(id);
     }
+  }
+
+  function prefetchNeighbour(index: number) {
+    const img = sortedImages[index];
+    if (!img) return;
+    new Image().src = thumbnailUrl(img.image_url);
+    loadDetails(img.id);
+  }
+
+  function cardImage(id: string) {
+    return document.querySelector<HTMLImageElement>(`[data-artwork-id="${id}"] img`);
+  }
+
+  function rememberAspect(id: string) {
+    const img = cardImage(id);
+    if (img?.naturalWidth) aspects = { ...aspects, [id]: img.naturalWidth / img.naturalHeight };
+  }
+
+  function inViewport(el: Element) {
+    const r = el.getBoundingClientRect();
+    return r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
+  }
+
+  function openArtwork(image: Illustration) {
+    loadDetails(image.id);
+    rememberAspect(image.id);
+    const href = `/artwork/${image.id}`;
+    const cardImg = cardImage(image.id);
+
+    if (!canTransition() || !cardImg) {
+      pushState(href, { artworkId: image.id });
+      return;
+    }
+    // The card image becomes the shared element; it hands its name over to
+    // the lightbox image inside the transition callback.
+    cardImg.style.viewTransitionName = 'artwork-hero';
+    document.startViewTransition(async () => {
+      cardImg.style.viewTransitionName = '';
+      pushState(href, { artworkId: image.id });
+      await tick();
+    });
+  }
+
+  function step(delta: number) {
+    const target = sortedImages[openIndex + delta];
+    if (!target) return;
+    rememberAspect(target.id);
+    const go = () => replaceState(`/artwork/${target.id}`, { artworkId: target.id });
+    if (!canTransition()) return go();
+    document.startViewTransition(async () => {
+      go();
+      await tick();
+    });
+  }
+
+  function closeArtwork() {
+    const cardImg = openId ? cardImage(openId) : null;
+    if (!canTransition() || !cardImg || !inViewport(cardImg)) {
+      history.back();
+      return;
+    }
+    const transition = document.startViewTransition(
+      () =>
+        new Promise<void>((resolve) => {
+          const done = () => {
+            cardImg.style.viewTransitionName = 'artwork-hero';
+            resolve();
+          };
+          closeResolver = done;
+          // Never leave the page frozen if popstate does not arrive.
+          setTimeout(() => {
+            if (closeResolver === done) {
+              closeResolver = null;
+              done();
+            }
+          }, 600);
+          history.back();
+        }),
+    );
+    transition.finished.finally(() => {
+      cardImg.style.viewTransitionName = '';
+    });
   }
 </script>
 
@@ -560,142 +640,33 @@
         ratingAverage={ratingAggregates[image.id]?.average ?? 0}
         ratingCount={ratingAggregates[image.id]?.count ?? 0}
         on:favorite={handleCardFavorite}
-        on:cardClick={() => openModal(image)}
+        on:cardClick={() => openArtwork(image)}
       />
     </MasonryGrid>
   {/if}
 </section>
 
-{#if selectedImage}
-  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+{#if current}
   <div
-    on:click={closeModal}
-    on:keydown={(e) => e.key === 'Escape' && closeModal()}
-    class="fixed inset-0 z-50 flex items-center justify-center bg-white/95 p-4 backdrop-blur-sm"
-    role="button"
-    tabindex="-1"
+    class="fixed inset-0 z-[80] animate-fade-in overflow-y-auto overscroll-contain bg-[#0a0a0b]/85 backdrop-blur-2xl lg:overflow-hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-label={current.title}
   >
-    <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
-    <div
-      on:click={(e) => e.stopPropagation()}
-      class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-gray-200 bg-white"
-    >
-      <div class="relative">
-        <ProgressiveImage
-          previewSrc={selectedImage.preview_url ?? previewUrl(selectedImage.image_url)}
-          placeholderSrc={thumbnailUrl(selectedImage.image_url)}
-          alt={selectedImage.title}
-          loadingLabel={m.image_loading()}
-          errorLabel={m.image_error()}
-          retryLabel={m.image_retry()}
-          className="max-h-[70vh]"
-        />
-        <button
-          on:click={closeModal}
-          class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/80 transition-colors hover:bg-gray-100"
-          title={m.modal_close()}
-        >
-          <svg class="h-5 w-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 20 20">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </svg>
-        </button>
-      </div>
-
-      <div class="p-6">
-        <div class="mb-4 flex items-start justify-between">
-          <h2 class="text-2xl font-bold text-gray-900">{selectedImage.title}</h2>
-        </div>
-
-        {#if selectedImage.description}
-          <p class="mb-4 text-gray-600">{selectedImage.description}</p>
-        {/if}
-
-        <div class="mb-4 flex flex-wrap gap-2">
-          {#each selectedImage.tags as tag}
-            <Tag {tag} variant="accent" />
-          {/each}
-        </div>
-
-        {#if ratingAggregates[selectedImage.id]?.count > 0}
-          <div class="mb-4">
-            <StarRating
-              average={ratingAggregates[selectedImage.id]?.average ?? 0}
-              count={ratingAggregates[selectedImage.id]?.count ?? 0}
-            />
-          </div>
-        {/if}
-
-        <!-- Action bar -->
-        <div class="flex items-center gap-3 border-t border-gray-100 pt-4">
-          {#if isLoggedIn}
-            <button
-              on:click={(e) => toggleFavorite(selectedImage.id, e)}
-              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors {$favorites.includes(selectedImage.id)
-                ? 'text-gray-900'
-                : 'text-gray-500 hover:text-gray-700'}"
-            >
-              {#if $favorites.includes(selectedImage.id)}
-                <svg class="h-5 w-5 fill-current text-accent-500" viewBox="0 0 20 20">
-                  <path d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" />
-                </svg>
-              {:else}
-                <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 20 20">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" />
-                </svg>
-              {/if}
-            </button>
-          {/if}
-
-          <!-- Comment count -->
-          <button
-            on:click={() => goToArtwork(selectedImage.id)}
-            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-gray-500 transition-colors hover:text-gray-700"
-          >
-            <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h7m-7 4h10M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            {commentCounts[selectedImage.id] ?? 0}
-          </button>
-
-          <!-- Share -->
-          <button
-            on:click={modalShare}
-            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors {modalShareCopied ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700'}"
-          >
-            {#if modalShareCopied}
-              <svg class="h-5 w-5 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-              </svg>
-              {m.artwork_share_copied()}
-            {:else}
-              <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.717 2.949a3 3 0 00-4.243 0L1.121 6.302A3 3 0 000 8.424V18a3 3 0 003 3h12a3 3 0 003-3V8.424a3 3 0 00-1.121-2.122l-3.353-3.353a3 3 0 00-4.243 0L8.717 2.949zM6 12a2 2 0 11-4 0 2 2 0 014 0zm1.5 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
-              </svg>
-              {m.artwork_share()}
-            {/if}
-          </button>
-
-          <div class="flex-1"></div>
-
-          <!-- View Details -->
-          <button
-            on:click={() => goToArtwork(selectedImage.id)}
-            on:pointerenter={() => preloadData(`/artwork/${selectedImage.id}`)}
-            on:focus={() => preloadData(`/artwork/${selectedImage.id}`)}
-            class="inline-flex items-center gap-1.5 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-gray-800"
-          >
-            {m.artwork_view_details()}
-            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-            </svg>
-          </button>
-        </div>
-      </div>
-    </div>
+    {#key current.id}
+      <ArtworkView
+        mode="overlay"
+        artwork={current}
+        details={detailsCache[current.id] ?? null}
+        viewer={{ user: data?.user ?? null, role: data?.role ?? null }}
+        hasPrev={openIndex > 0}
+        hasNext={openIndex >= 0 && openIndex < sortedImages.length - 1}
+        position={openIndex >= 0 ? `${openIndex + 1} / ${sortedImages.length}` : ''}
+        aspect={aspects[current.id] ?? null}
+        on:prev={() => step(-1)}
+        on:next={() => step(1)}
+        on:close={closeArtwork}
+      />
+    {/key}
   </div>
 {/if}

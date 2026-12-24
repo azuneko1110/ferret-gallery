@@ -102,6 +102,27 @@
   }
 }
 
+/* Grid thumbnail → lightbox image morph (View Transitions API). */
+.artwork-hero {
+  view-transition-name: artwork-hero;
+}
+
+::view-transition-group(artwork-hero) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(artwork-hero),
+::view-transition-new(artwork-hero) {
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+
 @layer utilities {
   .no-scrollbar {
     scrollbar-width: none;
@@ -143,6 +164,11 @@
 
   .chip-active {
     @apply bg-gray-900 text-white hover:bg-gray-800 hover:text-white;
+  }
+
+  /* Round translucent buttons used on top of artwork (always light-on-dark). */
+  .glass-btn {
+    @apply flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-[#fff] ring-1 ring-inset ring-white/15 backdrop-blur-md transition-[background-color,transform] duration-200 hover:bg-black/50 active:scale-95;
   }
 
   /* Floating menus (language, account, mobile nav). */
