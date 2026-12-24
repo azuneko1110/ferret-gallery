@@ -141,5 +141,16 @@
   "nav_theme_toggle": "Toggle light/dark theme",
   "nav_language": "Language",
   "nav_account": "Account menu",
-  "nav_menu": "Menu"
+  "nav_menu": "Menu",
+  "gallery_count": "{count} works",
+  "gallery_all_tags": "All tags",
+  "gallery_tag_search": "Search tags…",
+  "gallery_no_tags": "No matching tags",
+  "gallery_sort": "Sort",
+  "gallery_sort_newest": "Newest",
+  "gallery_sort_top": "Top rated",
+  "gallery_sort_random": "Shuffle",
+  "gallery_results": "{count} results",
+  "gallery_clear_filters": "Clear filters",
+  "gallery_done": "Done"
 }

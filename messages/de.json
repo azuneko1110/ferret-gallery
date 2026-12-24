@@ -142,5 +142,16 @@
   "nav_theme_toggle": "Helles/dunkles Design umschalten",
   "nav_language": "Sprache",
   "nav_account": "Kontomenü",
-  "nav_menu": "Menü"
+  "nav_menu": "Menü",
+  "gallery_count": "{count} Werke",
+  "gallery_all_tags": "Alle Tags",
+  "gallery_tag_search": "Tags suchen…",
+  "gallery_no_tags": "Keine passenden Tags",
+  "gallery_sort": "Sortieren",
+  "gallery_sort_newest": "Neueste",
+  "gallery_sort_top": "Bestbewertet",
+  "gallery_sort_random": "Zufällig",
+  "gallery_results": "{count} Ergebnisse",
+  "gallery_clear_filters": "Filter zurücksetzen",
+  "gallery_done": "Fertig"
 }

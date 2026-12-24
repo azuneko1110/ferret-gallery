@@ -141,5 +141,16 @@
   "nav_theme_toggle": "切换浅色/深色主题",
   "nav_language": "语言",
   "nav_account": "账户菜单",
-  "nav_menu": "菜单"
+  "nav_menu": "菜单",
+  "gallery_count": "共 {count} 件作品",
+  "gallery_all_tags": "全部标签",
+  "gallery_tag_search": "搜索标签…",
+  "gallery_no_tags": "没有匹配的标签",
+  "gallery_sort": "排序",
+  "gallery_sort_newest": "最新",
+  "gallery_sort_top": "评分最高",
+  "gallery_sort_random": "随机",
+  "gallery_results": "{count} 个结果",
+  "gallery_clear_filters": "清除筛选",
+  "gallery_done": "完成"
 }

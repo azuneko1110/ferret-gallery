@@ -60,12 +60,28 @@ export default {
         out: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
       keyframes: {
+        'fade-in': { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+        'sheet-up': { '0%': { transform: 'translateY(100%)' }, '100%': { transform: 'translateY(0)' } },
+        'card-in': {
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'heart-pop': {
+          '0%': { transform: 'scale(1)' },
+          '35%': { transform: 'scale(1.35)' },
+          '65%': { transform: 'scale(0.9)' },
+          '100%': { transform: 'scale(1)' },
+        },
         'pop-in': {
           '0%': { opacity: '0', transform: 'translateY(-4px) scale(0.98)' },
           '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
         },
       },
       animation: {
+        'fade-in': 'fade-in 200ms ease-out',
+        'sheet-up': 'sheet-up 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-in': 'card-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'heart-pop': 'heart-pop 400ms cubic-bezier(0.22, 1, 0.36, 1)',
         'pop-in': 'pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
