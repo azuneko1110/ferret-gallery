@@ -4,18 +4,20 @@ A modern anime-style gallery website for displaying AI-generated illustrations. 
 
 ## Features
 
-- **Home Page** - Hero section with auto-scrolling carousel of featured illustrations
-- **Gallery Page** - Search by title/tag, tag filtering, responsive grid, detail modal
-- **Favorites Page** - View favorited illustrations (stored in localStorage)
-- **Login Page** - Placeholder for future authentication
-- **Upload Page** - Placeholder for admin image uploads
+- **Gallery** - Search by title/tag, tag filtering, masonry grid, detail modal
+- **Artwork detail** (`/artwork/[id]`) - Ratings and comments (anonymous or signed in)
+- **Favorites** - Saved illustrations per user
+- **Login / Admin** - Supabase Auth; admins manage users, tags and uploads
+- **Upload** - Admin image uploads with generated WebP thumbnails/previews
+- **Notifications** - Admin notifications for new comments and ratings
+- **i18n** - English, German and Simplified Chinese (Paraglide)
 
 ## Tech Stack
 
-- SvelteKit
-- TypeScript
+- SvelteKit (adapter-node) + TypeScript
 - Tailwind CSS v3
-- Dark theme with modern design
+- Supabase (Postgres, Auth, Storage)
+- Paraglide JS for i18n
 
 ## Development
 
@@ -29,6 +31,12 @@ npm run dev
 # Build for production
 npm run build
 ```
+
+## Deployment
+
+The app runs as a Docker container on the self-hosted server, behind Caddy.
+See `Dockerfile` and `deploy/` (`compose.yaml`, `Caddyfile.ferret-gallery`,
+`.env.example`).
 
 ## Image variants (thumbnails / previews)
 
@@ -73,24 +81,20 @@ and is safe to re-run.
 
 ```
 src/
+├── hooks.server.ts             # Supabase session per request
 ├── lib/
-│   ├── data/
-│   │   └── illustrations.ts    # Mock data for illustrations
-│   └── stores/
-│       └── favorites.ts        # Favorites store with localStorage
+│   ├── components/             # ArtworkView, MasonryGrid, ThumbnailCard, ...
+│   ├── server/imageVariants.ts # sharp-based thumbnail/preview generation
+│   ├── stores/                 # favorites, search, theme, visitorId
+│   ├── supabase/               # browser, server and admin clients
+│   └── utils/imageUrl.ts
 ├── routes/
-│   ├── +layout.svelte          # Shared layout with navigation
-│   ├── +page.svelte            # Home page
-│   ├── gallery/+page.svelte    # Gallery page
-│   ├── favorites/+page.svelte # Favorites page
-│   ├── login/+page.svelte      # Login page
-│   └── upload/+page.svelte     # Upload page
-└── app.css                     # Global styles with Tailwind
+│   ├── gallery/  artwork/[id]/  favorites/  notifications/
+│   ├── login/  logout/  admin/  upload/
+│   └── api/                    # comments, ratings, favorites, uploads, ...
+└── app.css
+messages/                       # i18n strings (en, de, zh-CN)
+supabase/migrations/            # database schema
+scripts/backfill-thumbnails.ts
+deploy/                         # production compose + Caddy config
 ```
-
-## Future Enhancements
-
-- Real authentication (Supabase)
-- Database integration (Supabase)
-- Image upload functionality
-- User accounts and profiles
