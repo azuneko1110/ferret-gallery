@@ -137,5 +137,9 @@
   "notifications_clear_error": "清除已读通知失败。",
   "notifications_delete": "删除",
   "notifications_prev": "上一页",
-  "notifications_next": "下一页"
+  "notifications_next": "下一页",
+  "nav_theme_toggle": "切换浅色/深色主题",
+  "nav_language": "语言",
+  "nav_account": "账户菜单",
+  "nav_menu": "菜单"
 }

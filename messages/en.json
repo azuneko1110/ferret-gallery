@@ -137,5 +137,9 @@
   "notifications_clear_error": "Could not clear read notifications.",
   "notifications_delete": "Delete",
   "notifications_prev": "Prev",
-  "notifications_next": "Next"
+  "notifications_next": "Next",
+  "nav_theme_toggle": "Toggle light/dark theme",
+  "nav_language": "Language",
+  "nav_account": "Account menu",
+  "nav_menu": "Menu"
 }

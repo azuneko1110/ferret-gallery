@@ -138,5 +138,9 @@
   "notifications_clear_error": "Gelesene Benachrichtigungen konnten nicht gelöscht werden.",
   "notifications_delete": "Löschen",
   "notifications_prev": "Zurück",
-  "notifications_next": "Weiter"
+  "notifications_next": "Weiter",
+  "nav_theme_toggle": "Helles/dunkles Design umschalten",
+  "nav_language": "Sprache",
+  "nav_account": "Kontomenü",
+  "nav_menu": "Menü"
 }

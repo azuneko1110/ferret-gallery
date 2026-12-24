@@ -351,7 +351,7 @@
             class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 {isFavorited ? 'border-gray-900 text-gray-900 hover:bg-gray-50' : ''}"
           >
             {#if isFavorited}
-              <svg class="h-5 w-5 fill-current text-gray-900" viewBox="0 0 20 20">
+              <svg class="h-5 w-5 fill-current text-accent-500" viewBox="0 0 20 20">
                 <path d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" />
               </svg>
             {:else}
@@ -430,7 +430,7 @@
                 {#if editingId === comment.id}
                   <textarea
                     bind:value={editText}
-                    class="mb-2 w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+                    class="mb-2 w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
                     rows="3"
                     maxlength="2000"
                   ></textarea>
@@ -498,7 +498,7 @@
         <div>
           <textarea
             bind:value={commentText}
-            class="mb-2 w-full resize-none rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+            class="mb-2 w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
             rows="3"
             maxlength="2000"
             placeholder={m.comments_placeholder()}
@@ -570,7 +570,7 @@
         class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 {isFavorited ? 'border-gray-900 text-gray-900' : ''}"
       >
         {#if isFavorited}
-          <svg class="h-5 w-5 fill-current text-gray-900" viewBox="0 0 20 20">
+          <svg class="h-5 w-5 fill-current text-accent-500" viewBox="0 0 20 20">
             <path d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" />
           </svg>
         {:else}
@@ -648,7 +648,7 @@
               {#if editingId === comment.id}
                 <textarea
                   bind:value={editText}
-                  class="mb-2 w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+                  class="mb-2 w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
                   rows="3"
                   maxlength="2000"
                 ></textarea>
@@ -715,7 +715,7 @@
       <div>
           <textarea
             bind:value={commentText}
-            class="mb-2 w-full resize-none rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+            class="mb-2 w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
             rows="3"
             maxlength="2000"
             placeholder={m.comments_placeholder()}
