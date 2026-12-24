@@ -71,7 +71,7 @@
         role="radio"
         aria-checked={userRating === starValue}
       >
-        <svg class="{starSize} {filled ? 'fill-gray-900' : 'fill-gray-300'}" viewBox="0 0 20 20">
+        <svg class="{starSize} {filled ? 'fill-amber-400' : 'fill-gray-300'}" viewBox="0 0 20 20">
           <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
         </svg>
       </button>
@@ -90,12 +90,12 @@
             <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
           </svg>
           {#if fill === 'full'}
-            <svg class="absolute inset-0 {starSize} fill-gray-900" viewBox="0 0 20 20">
+            <svg class="absolute inset-0 {starSize} fill-amber-400" viewBox="0 0 20 20">
               <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
             </svg>
           {:else if fill === 'half'}
             <div class="absolute inset-0 overflow-hidden" style="width: 50%;">
-              <svg class="{starSize} fill-gray-900" viewBox="0 0 20 20">
+              <svg class="{starSize} fill-amber-400" viewBox="0 0 20 20">
                 <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
               </svg>
             </div>

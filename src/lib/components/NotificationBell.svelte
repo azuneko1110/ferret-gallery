@@ -148,7 +148,7 @@
   <div id="notification-bell-container" class="relative">
     <button
       on:click={toggleDropdown}
-      class="relative inline-flex h-10 w-10 items-center justify-center rounded-md text-gray-600 transition-colors duration-200 hover:bg-gray-100"
+      class="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-900 transition-colors duration-200 hover:bg-gray-100"
       aria-label={m.notifications_title()}
     >
       <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -161,7 +161,7 @@
       </svg>
       {#if unreadCount > 0}
         <span
-          class="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-gray-900 px-1 text-[10px] font-semibold text-white"
+          class="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold text-[#fff] ring-2 ring-white"
         >
           {badgeText(unreadCount)}
         </span>
@@ -170,7 +170,7 @@
 
     {#if dropdownOpen}
       <div
-        class="absolute right-0 top-full z-[60] mt-2 w-80 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+        class="absolute right-0 top-full z-[60] mt-2 w-80 overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-float"
       >
         <!-- Header -->
         <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
@@ -238,7 +238,7 @@
                 </div>
 
                 {#if !n.is_read}
-                  <span class="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-gray-900"></span>
+                  <span class="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-accent-500"></span>
                 {/if}
               </button>
             {/each}

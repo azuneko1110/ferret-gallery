@@ -2,35 +2,151 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------------------------------------------------------------------------
+ * Design tokens. Values are RGB channels so Tailwind can apply opacity.
+ * The neutral scale is inverted in dark mode: gray-50 is always the page
+ * background, gray-900 always the strongest text, `white` always a surface.
+ * ------------------------------------------------------------------------- */
 @layer base {
+  :root {
+    color-scheme: light;
+
+    --surface: 255 255 255;
+    --gray-50: 250 250 249;
+    --gray-100: 244 244 242;
+    --gray-200: 231 230 227;
+    --gray-300: 214 212 208;
+    --gray-400: 168 166 161;
+    --gray-500: 120 118 111;
+    --gray-600: 87 85 79;
+    --gray-700: 64 62 57;
+    --gray-800: 41 40 37;
+    --gray-900: 26 25 23;
+    --gray-950: 14 13 12;
+
+    --red-50: 254 242 242;
+    --red-200: 254 202 202;
+    --red-500: 239 68 68;
+    --red-600: 220 38 38;
+    --red-700: 185 28 28;
+
+    --shadow: 28 25 23;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --surface: 21 21 23;
+    --gray-50: 12 12 13;
+    --gray-100: 29 29 32;
+    --gray-200: 43 43 47;
+    --gray-300: 59 59 64;
+    --gray-400: 110 110 117;
+    --gray-500: 145 145 152;
+    --gray-600: 174 174 180;
+    --gray-700: 201 201 206;
+    --gray-800: 225 225 229;
+    --gray-900: 242 242 244;
+    --gray-950: 250 250 250;
+
+    --red-50: 42 18 21;
+    --red-200: 92 34 40;
+    --red-500: 248 113 113;
+    --red-600: 248 113 113;
+    --red-700: 252 165 165;
+
+    --shadow: 0 0 0;
+  }
+
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     @apply bg-gray-50 font-sans text-gray-900 antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    @apply bg-accent-200 text-gray-950;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-gray-400 ring-offset-2 ring-offset-gray-50;
+    @apply outline-none ring-2 ring-accent-400/70 ring-offset-2 ring-offset-gray-50;
+  }
+
+  /* Smooth theme switch without animating every hover transition. */
+  html.theme-transition,
+  html.theme-transition * {
+    transition:
+      background-color 250ms ease,
+      border-color 250ms ease,
+      color 250ms ease !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Grid thumbnail → lightbox image morph (View Transitions API). */
+.artwork-hero {
+  view-transition-name: artwork-hero;
+}
+
+::view-transition-group(artwork-hero) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(artwork-hero),
+::view-transition-new(artwork-hero) {
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-md bg-gray-900 px-4 py-2.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white transition-[background-color,transform] duration-200 hover:bg-gray-800 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-md border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-900 transition-colors duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-900 transition-[background-color,border-color,transform] duration-200 hover:border-gray-300 hover:bg-gray-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-icon {
-    @apply inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-900;
+    @apply inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-900;
   }
 
   .input-field {
-    @apply w-full rounded-md border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-colors duration-200 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10;
+    @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 transition-colors duration-200 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-4 focus:ring-accent-400/15;
   }
 
   .tag-pill {
@@ -39,5 +155,28 @@
 
   .tag-pill-active {
     @apply bg-gray-900 text-white hover:bg-gray-800;
+  }
+
+  /* Filter chips. */
+  .chip {
+    @apply inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-gray-600 transition-[background-color,color,border-color,transform] duration-200 hover:bg-gray-100 hover:text-gray-900 active:scale-95 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .chip-active {
+    @apply bg-gray-900 text-white hover:bg-gray-800 hover:text-white;
+  }
+
+  /* Round translucent buttons used on top of artwork (always light-on-dark). */
+  .glass-btn {
+    @apply flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-[#fff] ring-1 ring-inset ring-white/15 backdrop-blur-md transition-[background-color,transform] duration-200 hover:bg-black/50 active:scale-95;
+  }
+
+  /* Floating menus (language, account, mobile nav). */
+  .menu-panel {
+    @apply absolute right-0 top-full z-[60] mt-2 min-w-[11rem] origin-top-right animate-pop-in overflow-hidden rounded-2xl border border-gray-200/80 bg-white/95 p-1.5 shadow-float backdrop-blur-xl;
+  }
+
+  .menu-item {
+    @apply flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100 hover:text-gray-900;
   }
 }
