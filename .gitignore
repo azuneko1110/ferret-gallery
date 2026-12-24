@@ -26,7 +26,6 @@ dist-ssr
 # SvelteKit / build output
 .svelte-kit
 build
-.netlify
 
 # Generated i18n (paraglide, regenerated on build)
 src/lib/paraglide
