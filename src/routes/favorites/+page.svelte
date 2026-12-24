@@ -3,8 +3,9 @@
   import { favorites } from '$lib/stores/favorites';
   import { onMount } from 'svelte';
   import * as m from '$lib/paraglide/messages';
-  import Tag from '$lib/components/Tag.svelte';
-  import { thumbnailUrl } from '$lib/utils/imageUrl';
+  import { goto } from '$app/navigation';
+  import ThumbnailCard from '$lib/components/ThumbnailCard.svelte';
+  import MasonryGrid from '$lib/components/MasonryGrid.svelte';
 
   export let data;
 
@@ -48,9 +49,8 @@
 
   $: favoriteImages = allImages.filter((img) => $favorites.includes(img.id));
 
-  async function toggleFavorite(id: string, e: Event) {
-    e.stopPropagation();
-    await favorites.toggle(id);
+  async function handleCardFavorite(e: CustomEvent<{ id: string }>) {
+    await favorites.toggle(e.detail.id);
   }
 </script>
 
@@ -58,76 +58,50 @@
   <title>{m.favorites_title()} - Ferret Gallery</title>
 </svelte:head>
 
-<div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-  <h1 class="mb-8 text-3xl font-bold text-gray-900">{m.favorites_title()}</h1>
+<section class="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 sm:pt-14 lg:px-8">
+  <div class="mb-8">
+    <h1 class="text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">{m.favorites_title()}</h1>
+    {#if !isLoading && favoriteImages.length > 0}
+      <p class="mt-3 text-[15px] tabular-nums text-gray-500">
+        {m.favorites_count({ count: favoriteImages.length })}
+      </p>
+    {/if}
+  </div>
 
   {#if isLoading}
-    <div class="py-16 text-center">
-      <p class="text-lg text-gray-500">{m.gallery_loading()}</p>
+    <div class="flex gap-3 sm:gap-4" aria-busy="true" aria-label={m.gallery_loading()}>
+      {#each Array(4) as _, c (c)}
+        <div class="flex min-w-0 flex-1 flex-col gap-4 {c >= 2 ? 'hidden sm:flex' : ''}">
+          {#each Array(2) as _, r (r)}
+            <div class="animate-pulse rounded-2xl bg-gray-200/70" style="aspect-ratio: {(c + r) % 2 ? '4 / 5' : '3 / 4'}"></div>
+          {/each}
+        </div>
+      {/each}
     </div>
   {:else if favoriteImages.length === 0}
-    <div class="py-16 text-center">
-      <div class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-gray-200">
-        <svg class="h-10 w-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 20 20">
+    <div class="flex flex-col items-center py-20 text-center">
+      <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-accent-50 text-accent-500 dark:bg-accent-500/10">
+        <svg class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 20 20">
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
-            stroke-width="2"
             d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
           />
         </svg>
       </div>
       <h2 class="mb-2 text-xl font-semibold text-gray-900">{m.favorites_empty_title()}</h2>
-      <p class="mb-6 text-gray-500">{m.favorites_empty_description()}</p>
-      <a
-        href="/gallery"
-        class="inline-flex items-center rounded-md bg-gray-900 px-6 py-3 font-medium text-white transition-colors duration-200 hover:bg-gray-800"
-      >
-        {m.favorites_browse_gallery()}
-      </a>
+      <p class="mb-6 max-w-sm text-gray-500">{m.favorites_empty_description()}</p>
+      <a href="/gallery" class="btn-primary px-6 py-2.5">{m.favorites_browse_gallery()}</a>
     </div>
   {:else}
-    <p class="mb-6 text-gray-500">
-      {m.favorites_count({ count: favoriteImages.length })}
-    </p>
-
-    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {#each favoriteImages as image (image.id)}
-        {@const thumbSrc = thumbnailUrl(image)}
-        <a
-          href="/gallery"
-          class="group overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-colors duration-200 hover:border-gray-400"
-        >
-          <div class="relative h-48 overflow-hidden bg-gray-100">
-            <img
-              src={thumbSrc}
-              alt={image.title}
-              loading="lazy"
-              decoding="async"
-              class="absolute inset-0 h-full w-full object-cover transition-opacity group-hover:opacity-90"
-              style="object-position: center 30%;"
-            />
-            <button
-              on:click={(e) => toggleFavorite(image.id, e)}
-              class="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/80 transition-colors hover:bg-gray-100"
-            >
-              <svg class="h-5 w-5 fill-current text-gray-900" viewBox="0 0 20 20">
-                <path
-                  d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
-                />
-              </svg>
-            </button>
-          </div>
-          <div class="p-4">
-            <h3 class="mb-2 font-semibold text-gray-900">{image.title}</h3>
-            <div class="flex flex-wrap gap-1">
-              {#each image.tags.slice(0, 3) as tag}
-                <Tag {tag} size="sm" />
-              {/each}
-            </div>
-          </div>
-        </a>
-      {/each}
-    </div>
+    <MasonryGrid items={favoriteImages} let:item={image}>
+      <ThumbnailCard
+        illustration={image}
+        isLoggedIn={true}
+        isFavorited={true}
+        on:favorite={handleCardFavorite}
+        on:cardClick={() => goto(`/artwork/${image.id}`)}
+      />
+    </MasonryGrid>
   {/if}
-</div>
+</section>

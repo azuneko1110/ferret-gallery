@@ -46,8 +46,8 @@
         body: JSON.stringify({ notificationId: n.id }),
       });
       if (res.ok) {
-        const evt = new CustomEvent('deleted', { detail: { id: n.id } });
-        document.dispatchEvent(evt);
+        // The notifications page listens on window (<svelte:window on:deleted>).
+        window.dispatchEvent(new CustomEvent('deleted', { detail: { id: n.id } }));
       }
     } catch {
       // non-critical
@@ -56,63 +56,57 @@
 </script>
 
 <div
-  class="group flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-gray-300 {n.is_read
-    ? ''
-    : 'border-gray-300 bg-gray-50'}"
+  class="group relative flex items-start gap-3.5 rounded-2xl p-3.5 transition-colors {n.is_read
+    ? 'hover:bg-gray-100/70'
+    : 'bg-white shadow-soft ring-1 ring-gray-200/70 hover:ring-gray-300'}"
 >
-  <!-- Thumbnail -->
   {#if n.artwork_image_url}
     <img
       src={n.artwork_image_url}
       alt={n.artwork_title}
-      class="h-12 w-12 flex-shrink-0 rounded-lg object-cover"
+      class="h-12 w-12 flex-shrink-0 rounded-xl object-cover"
     />
   {:else}
-    <div class="h-12 w-12 flex-shrink-0 rounded-lg bg-gray-200"></div>
+    <div class="h-12 w-12 flex-shrink-0 rounded-xl bg-gray-200"></div>
   {/if}
 
-  <button
-    on:click={clickNotification}
-    class="min-w-0 flex-1 text-left"
-  >
-    <p class="text-sm text-gray-900">
+  <button on:click={clickNotification} class="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-2xl">
+    <p class="text-sm leading-snug text-gray-900">
       <span class="font-medium">{n.actor_name}</span>
-      {#if n.type === 'comment'}
-        {m.notifications_commented_on({ title: n.artwork_title })}
-      {:else}
-        {m.notifications_rated({ title: n.artwork_title })}
-      {/if}
+      <span class="text-gray-600">
+        {#if n.type === 'comment'}
+          {m.notifications_commented_on({ title: n.artwork_title })}
+        {:else}
+          {m.notifications_rated({ title: n.artwork_title })}
+        {/if}
+      </span>
     </p>
 
     {#if n.type === 'comment' && n.comment_preview}
-      <p class="mt-1 line-clamp-2 text-xs text-gray-500">"{n.comment_preview}"</p>
+      <p class="mt-1 line-clamp-2 text-[13px] text-gray-500">"{n.comment_preview}"</p>
     {/if}
 
     {#if n.type === 'rating' && n.rating_value}
-      <p class="mt-1 text-sm text-gray-500">
-        {'★'.repeat(n.rating_value)}{'☆'.repeat(5 - n.rating_value)}
+      <p class="mt-1 text-sm tracking-wider text-amber-400">
+        {'★'.repeat(n.rating_value)}<span class="text-gray-300">{'★'.repeat(5 - n.rating_value)}</span>
       </p>
     {/if}
 
     <p class="mt-1 text-xs text-gray-400">{formatRelative(n.created_at)}</p>
   </button>
 
-  <div class="flex flex-shrink-0 items-center gap-2">
+  <div class="relative z-10 flex flex-shrink-0 items-center gap-1 self-center">
     {#if !n.is_read}
-      <span class="h-2 w-2 rounded-full bg-gray-900"></span>
+      <span class="mr-1 h-2 w-2 rounded-full bg-accent-500" aria-hidden="true"></span>
     {/if}
     <button
       on:click={deleteNotification}
-      class="text-gray-300 opacity-0 transition-all hover:text-gray-900 group-hover:opacity-100"
+      class="btn-icon h-8 w-8 text-gray-400 hover:text-red-600 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
       title={m.notifications_delete()}
+      aria-label={m.notifications_delete()}
     >
-      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-        />
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4h6v3" />
       </svg>
     </button>
   </div>

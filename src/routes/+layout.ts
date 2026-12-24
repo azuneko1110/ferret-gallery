@@ -6,5 +6,6 @@ export const load: LayoutLoad = async ({ data }) => {
     locale: getLocale(),
     user: data?.user ?? null,
     role: data?.role ?? null,
+    unreadNotifications: data?.unreadNotifications ?? 0,
   };
 };

@@ -2,6 +2,8 @@
   import * as m from '$lib/paraglide/messages';
   import { goto } from '$app/navigation';
   import { fade } from 'svelte/transition';
+  import { onMount } from 'svelte';
+  import { supabase } from '$lib/supabase/client';
 
   let title = '';
   let tags = '';
@@ -27,6 +29,56 @@
   const MAX_TAGS = 20;
   const MAX_TAG_LENGTH = 50;
 
+  // ---- Tag helper: reuse existing tags instead of creating near-duplicates.
+  let existingTags: { tag: string; count: number }[] = [];
+  let isDragging = false;
+
+  onMount(async () => {
+    const { data } = await supabase.from('illustrations').select('tags');
+    const counts = new Map<string, number>();
+    for (const row of data ?? []) {
+      for (const t of (row.tags as string[]) ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    existingTags = [...counts]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  });
+
+  $: parsedTags = tags
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
+  $: currentToken = tags.trim().endsWith(',') ? '' : (tags.split(',').pop() ?? '').trim().toLowerCase();
+  $: tagSuggestions = existingTags
+    .filter(
+      ({ tag }) =>
+        tag !== 'ai art' &&
+        !(currentToken ? parsedTags.slice(0, -1) : parsedTags).includes(tag) &&
+        (currentToken === '' || tag.toLowerCase().includes(currentToken)),
+    )
+    .slice(0, 14);
+
+  function addTag(tag: string) {
+    const kept = currentToken ? parsedTags.slice(0, -1) : parsedTags;
+    tags = [...kept, tag].join(', ') + ', ';
+  }
+
+  function removeTag(tag: string) {
+    tags = parsedTags.filter((t) => t !== tag).join(', ');
+  }
+
+  function handleDragLeave(e: DragEvent) {
+    const zone = e.currentTarget as HTMLElement;
+    if (!zone.contains(e.relatedTarget as Node | null)) isDragging = false;
+  }
+
+  function clearImage() {
+    selectedFile = null;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    if (fileInput) fileInput.value = '';
+  }
+
   function handleFileSelect(e: Event) {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -51,12 +103,13 @@
 
   function handleDrop(e: DragEvent) {
     e.preventDefault();
+    isDragging = false;
     const file = e.dataTransfer?.files?.[0];
     if (file && fileInput) {
       const transfer = new DataTransfer();
       transfer.items.add(file);
       fileInput.files = transfer.files;
-      handleFileSelect({ target: fileInput } as Event);
+      handleFileSelect({ target: fileInput } as unknown as Event);
     }
   }
 
@@ -177,204 +230,197 @@
   <title>{m.upload_title()} - Ferret Gallery</title>
 </svelte:head>
 
-<div class="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
-  <h1 class="mb-2 text-3xl font-bold text-gray-900">{m.upload_title()}</h1>
-  <p class="mb-8 text-gray-500">{m.upload_subtitle()}</p>
+<section class="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pt-14">
+  <div class="mb-8">
+    <h1 class="text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">{m.upload_title()}</h1>
+    <p class="mt-3 text-[15px] text-gray-500">{m.upload_subtitle()}</p>
+  </div>
 
-  <div class="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-    <form on:submit={handleUpload} class="space-y-6">
+  <form on:submit={handleUpload} class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+    <!-- Image -->
+    <div>
+      <label
+        for="dropzone-file"
+        class="group relative flex min-h-[20rem] w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-3xl transition-all duration-200 lg:h-full lg:min-h-[32rem] {previewUrl
+          ? 'bg-[#0c0c0d]'
+          : isDragging
+            ? 'border-2 border-dashed border-accent-400 bg-accent-50/60 dark:bg-accent-500/10'
+            : 'border-2 border-dashed border-gray-300 bg-white hover:border-gray-400 hover:bg-gray-100/50'}"
+        on:drop={handleDrop}
+        on:dragover={handleDragOver}
+        on:dragenter={() => (isDragging = true)}
+        on:dragleave={handleDragLeave}
+      >
+        {#if previewUrl}
+          <img src={previewUrl} alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-125 object-cover opacity-30 blur-3xl" />
+          <img src={previewUrl} alt={title || 'Preview'} class="relative max-h-[70vh] max-w-[calc(100%-3rem)] rounded-xl object-contain shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]" />
+          <div class="absolute right-3 top-3 flex gap-2">
+            <span class="glass-btn w-auto px-4 text-sm font-medium">{m.upload_change_image()}</span>
+            <button
+              type="button"
+              class="glass-btn"
+              aria-label={m.upload_remove_image()}
+              title={m.upload_remove_image()}
+              on:click|preventDefault|stopPropagation={clearImage}
+            >
+              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          {#if selectedFile}
+            <span class="absolute bottom-3 left-3 max-w-[70%] truncate rounded-full bg-black/40 px-3 py-1 text-xs text-[#fff]/80 backdrop-blur-md">
+              {selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(1)} MB
+            </span>
+          {/if}
+        {:else}
+          <div class="flex flex-col items-center px-6 text-center">
+            <div
+              class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-100 text-gray-500 transition-transform duration-300 group-hover:-translate-y-0.5 {isDragging
+                ? '-translate-y-1 bg-accent-100 text-accent-600'
+                : ''}"
+            >
+              <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+              </svg>
+            </div>
+            <p class="text-[15px] font-medium text-gray-900">{m.upload_click_or_drag()}</p>
+            <p class="mt-1 text-sm text-gray-400">{m.upload_file_types()}</p>
+          </div>
+        {/if}
+        <input
+          id="dropzone-file"
+          bind:this={fileInput}
+          type="file"
+          class="sr-only"
+          required
+          accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
+          on:change={handleFileSelect}
+        />
+      </label>
+    </div>
+
+    <!-- Details -->
+    <div class="flex flex-col rounded-3xl border border-gray-200/70 bg-white p-6 shadow-soft sm:p-7">
       {#if uploadSuccess}
-        <div
-          class="flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3"
-          transition:fade
-        >
-          <svg
-            class="h-5 w-5 flex-shrink-0 text-gray-900"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M5 13l4 4L19 7"
-            />
-          </svg>
+        <div class="mb-5 flex items-center gap-3 rounded-2xl bg-gray-50 px-4 py-3 ring-1 ring-inset ring-gray-200/60" transition:fade role="status">
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-500 text-[#fff]">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </span>
           <div>
             <p class="text-sm font-medium text-gray-900">{m.upload_success()}</p>
-            <p class="text-xs text-gray-600">{m.upload_redirecting()}</p>
+            <p class="text-xs text-gray-500">{m.upload_redirecting()}</p>
           </div>
         </div>
       {/if}
       {#if uploadError}
-        <div
-          class="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3"
-          transition:fade
-        >
-          <svg
-            class="h-5 w-5 flex-shrink-0 text-red-500"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-          <p class="text-sm font-medium text-red-700">{uploadError}</p>
-        </div>
+        <div class="mb-5 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" transition:fade role="alert">{uploadError}</div>
       {/if}
-      <div>
-        <label for="dropzone-file" class="mb-2 block text-sm font-medium text-gray-700">
-          {m.upload_image()}
-        </label>
-        <label
-          for="dropzone-file"
-          class="flex h-48 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 transition-colors hover:bg-gray-100"
-          on:drop={handleDrop}
-          on:dragover={handleDragOver}
-        >
-          {#if previewUrl}
-            <img
-              src={previewUrl}
-              alt="Preview"
-              class="h-full w-full rounded-lg object-cover"
-            />
-          {:else}
-            <div class="flex flex-col items-center justify-center pb-6 pt-5">
-              <svg
-                class="mb-3 h-10 w-10 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M7 16a4 4 0 01-.88 7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-                />
-              </svg>
-              <p class="mb-2 text-sm text-gray-500">
-                {m.upload_click_or_drag()}
-              </p>
-              <p class="text-xs text-gray-400">{m.upload_file_types()}</p>
+
+      <div class="space-y-5">
+        <div>
+          <label for="title" class="mb-1.5 block text-sm font-medium text-gray-700">{m.upload_title_label()}</label>
+          <input
+            type="text"
+            id="title"
+            bind:value={title}
+            required
+            maxlength="200"
+            class="input-field py-2.5"
+            placeholder={m.upload_title_placeholder()}
+          />
+        </div>
+
+        <div>
+          <label for="tags" class="mb-1.5 block text-sm font-medium text-gray-700">{m.upload_tags()}</label>
+          <input
+            type="text"
+            id="tags"
+            bind:value={tags}
+            required
+            autocomplete="off"
+            class="input-field py-2.5"
+            placeholder={m.upload_tags_placeholder()}
+          />
+          {#if parsedTags.length > 0 || isAiGenerated}
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              {#if isAiGenerated}
+                <span class="chip chip-active h-7 cursor-default px-3 text-xs">ai art</span>
+              {/if}
+              {#each parsedTags as tag (tag)}
+                <button type="button" on:click={() => removeTag(tag)} class="chip chip-active h-7 gap-1 px-3 text-xs">
+                  {tag}
+                  <svg class="h-3 w-3 opacity-70" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              {/each}
             </div>
           {/if}
-          <input
-            id="dropzone-file"
-            bind:this={fileInput}
-            type="file"
-            class="hidden"
-            required
-            accept="image/jpeg,image/png,image/gif,image/webp,image/avif"
-            on:change={handleFileSelect}
-          />
-        </label>
-      </div>
-
-      <div>
-        <label for="title" class="mb-2 block text-sm font-medium text-gray-700">
-          {m.upload_title_label()}
-        </label>
-        <input
-          type="text"
-          id="title"
-          bind:value={title}
-          required
-          maxlength="200"
-          class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 placeholder-gray-400 transition-colors focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
-          placeholder={m.upload_title_placeholder()}
-        />
-      </div>
-
-      <div>
-        <label for="tags" class="mb-2 block text-sm font-medium text-gray-700">
-          {m.upload_tags()}
-        </label>
-        <input
-          type="text"
-          id="tags"
-          bind:value={tags}
-          required
-          class="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 placeholder-gray-400 transition-colors focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
-          placeholder={m.upload_tags_placeholder()}
-        />
-        <p class="mt-1 text-xs text-gray-400">{m.upload_tags_helper()}</p>
-      </div>
-
-      <div class="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
-        <div>
-          <p class="text-sm font-medium text-gray-700">AI-generated artwork</p>
-          <p class="text-xs text-gray-400">When enabled, the tag "ai art" is added automatically.</p>
+          {#if tagSuggestions.length > 0}
+            <p class="mb-1.5 mt-3 text-xs text-gray-400">{m.upload_existing_tags()}</p>
+            <div class="flex flex-wrap gap-1.5">
+              {#each tagSuggestions as s (s.tag)}
+                <button type="button" on:click={() => addTag(s.tag)} class="chip h-7 border border-gray-200 bg-white px-3 text-xs">
+                  {s.tag}
+                  <span class="ml-1 text-[10px] tabular-nums opacity-50">{s.count}</span>
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <p class="mt-1.5 text-xs text-gray-400">{m.upload_tags_helper()}</p>
+          {/if}
         </div>
-        <button
-          type="button"
-          on:click={() => (isAiGenerated = !isAiGenerated)}
-          class="relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors {isAiGenerated ? 'bg-gray-900' : 'bg-gray-300'}"
-          aria-pressed={isAiGenerated}
-          aria-label="Toggle AI-generated artwork"
-        >
-          <span
-            class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform {isAiGenerated ? 'translate-x-6' : 'translate-x-1'}"
-          ></span>
-        </button>
+
+        <div class="flex items-center justify-between gap-4 rounded-2xl bg-gray-50 px-4 py-3 ring-1 ring-inset ring-gray-200/60">
+          <div>
+            <p class="text-sm font-medium text-gray-800">{m.upload_ai_label()}</p>
+            <p class="text-xs text-gray-500">{m.upload_ai_helper()}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isAiGenerated}
+            aria-label={m.upload_ai_label()}
+            on:click={() => (isAiGenerated = !isAiGenerated)}
+            class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 {isAiGenerated
+              ? 'bg-accent-500'
+              : 'bg-gray-300'}"
+          >
+            <span
+              class="inline-block h-5 w-5 rounded-full bg-[#fff] shadow transition-transform duration-200 {isAiGenerated
+                ? 'translate-x-[22px]'
+                : 'translate-x-0.5'}"
+            ></span>
+          </button>
+        </div>
+
+        <div>
+          <label for="description" class="mb-1.5 block text-sm font-medium text-gray-700">{m.upload_description()}</label>
+          <textarea
+            id="description"
+            bind:value={description}
+            rows={4}
+            maxlength="5000"
+            class="input-field resize-none py-2.5"
+            placeholder={m.upload_description_placeholder()}
+          ></textarea>
+        </div>
       </div>
 
-      <div>
-        <label for="description" class="mb-2 block text-sm font-medium text-gray-700">
-          {m.upload_description()}
-        </label>
-        <textarea
-          id="description"
-          bind:value={description}
-          rows={4}
-          maxlength="5000"
-          class="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 placeholder-gray-400 transition-colors focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
-          placeholder={m.upload_description_placeholder()}
-        ></textarea>
-      </div>
-
-      <div class="flex gap-4">
-        <a
-          href="/gallery"
-          class="flex-1 rounded-lg bg-gray-200 px-6 py-3 text-center font-medium text-gray-900 transition-colors hover:bg-gray-300"
-        >
-          {m.upload_cancel()}
-        </a>
-        <button
-          type="submit"
-          disabled={isUploading}
-          class="flex-1 rounded-md bg-gray-900 px-6 py-3 font-medium text-white transition-colors duration-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+      <div class="mt-auto flex gap-3 pt-6">
+        <a href="/gallery" class="btn-secondary flex-1 py-2.5">{m.upload_cancel()}</a>
+        <button type="submit" disabled={isUploading} class="btn-primary flex-1 py-2.5">
           {#if isUploading}
-            <span class="flex items-center justify-center gap-2">
-              <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                />
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                />
-              </svg>
-              {m.upload_submit()}
-            </span>
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+            {m.upload_uploading()}
           {:else}
             {m.upload_submit()}
           {/if}
         </button>
       </div>
-    </form>
-  </div>
-</div>
+    </div>
+  </form>
+</section>

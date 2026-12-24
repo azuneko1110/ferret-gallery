@@ -1,11 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import Tag from '$lib/components/Tag.svelte';
-  import StarRating from '$lib/components/StarRating.svelte';
   import * as m from '$lib/paraglide/messages';
   import { thumbnailUrl } from '$lib/utils/imageUrl';
-
-  let imgLoaded = false;
 
   interface Illustration {
     id: string;
@@ -18,92 +14,147 @@
   export let illustration: Illustration;
   export let isLoggedIn = false;
   export let isFavorited = false;
-  export let imageHeight = 'h-80';
-  export let compact = false;
   export let ratingAverage = 0;
   export let ratingCount = 0;
+  /** Tags to show on the card (callers drop tags that every work has). */
+  export let tags: string[] = illustration.tags;
 
-  const dispatch = createEventDispatcher();
+  const dispatch = createEventDispatcher<{
+    favorite: { id: string; event: Event };
+    cardClick: { illustration: Illustration };
+  }>();
 
-  const thumbSrc = thumbnailUrl(illustration);
+  // Stored 400px WebP; falls back to the original if it is missing or fails.
+  let thumbSrc = thumbnailUrl(illustration);
+  const href = `/artwork/${illustration.id}`;
+
+  let loaded = false;
+  let failed = false;
+  let popping = false;
+
+  function handleClick(e: MouseEvent) {
+    // Let modifier / middle clicks open the artwork page in a new tab.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    dispatch('cardClick', { illustration });
+  }
 
   function handleFavorite(e: Event) {
     e.stopPropagation();
     if (!isLoggedIn) return;
+    if (!isFavorited) {
+      popping = true;
+      setTimeout(() => (popping = false), 400);
+    }
     dispatch('favorite', { id: illustration.id, event: e });
   }
 
-  function handleCardClick() {
-    dispatch('cardClick', { illustration });
-  }
+  $: visibleTags = tags.slice(0, 2);
 </script>
 
-<div
-  class="group overflow-hidden rounded-lg border border-gray-200 bg-white text-left transition-[border-color,box-shadow,transform] duration-200 hover:border-gray-300 hover:shadow-sm"
-  on:click={handleCardClick}
-  role="button"
-  tabindex="0"
->
-  <div class="relative overflow-hidden bg-gray-100 {imageHeight}">
-    {#if !imgLoaded}
-      <div class="absolute inset-0 animate-pulse bg-gray-200"></div>
+<article data-artwork-id={illustration.id} class="group relative transition-transform duration-300 ease-out hover:-translate-y-0.5">
+  <a
+    {href}
+    on:click={handleClick}
+    class="relative block overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-inset ring-gray-900/5 transition-shadow duration-300 ease-out hover:shadow-float"
+    style={loaded ? '' : 'aspect-ratio: 3 / 4;'}
+    aria-label={illustration.title}
+  >
+    {#if !loaded && !failed}
+      <div class="absolute inset-0 animate-pulse bg-gray-200/70"></div>
     {/if}
 
-    <img
-      src={thumbSrc}
-      alt={illustration.title}
-      loading="lazy"
-      decoding="async"
-      class="absolute inset-0 h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-90 {imgLoaded
-        ? 'opacity-100'
-        : 'opacity-0'}"
-      style="object-position: center 30%;"
-      on:load={() => (imgLoaded = true)}
-    />
-
-    {#if isLoggedIn}
-      <button
-        on:click={handleFavorite}
-        class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 transition-colors duration-200 hover:bg-white"
-        aria-label="Toggle favorite"
-      >
-        {#if isFavorited}
-          <svg class="h-5 w-5 fill-current text-gray-900" viewBox="0 0 20 20">
-            <path
-              d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
-            />
-          </svg>
-        {:else}
-          <svg class="h-5 w-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 20 20">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
-            />
-          </svg>
-        {/if}
-      </button>
-    {/if}
-  </div>
-  <div class={compact ? 'p-2.5' : 'p-4'}>
-    <h3 class="truncate {compact ? 'text-sm' : 'text-base'} font-medium text-gray-900">
-      {illustration.title}
-    </h3>
-    <div class="mt-2 flex flex-wrap gap-1">
-      {#each illustration.tags.slice(0, 3) as tag}
-        <Tag {tag} size="sm" />
-      {/each}
-      {#if illustration.tags.length > 3}
-        <span class="tag-pill">
-          {m.gallery_more_tags({ count: illustration.tags.length - 3 })}
-        </span>
-      {/if}
-    </div>
-    {#if ratingCount > 0}
-      <div class="mt-2">
-        <StarRating average={ratingAverage} count={ratingCount} size="sm" />
+    {#if failed}
+      <div class="absolute inset-0 flex items-center justify-center text-gray-400">
+        <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path stroke-linecap="round" d="M3 16l5-5 4 4 3-3 6 6M15 9h.01" />
+        </svg>
       </div>
+    {:else}
+      <img
+        src={thumbSrc}
+        alt={illustration.title}
+        loading="lazy"
+        decoding="async"
+        on:load={() => (loaded = true)}
+        on:error={() => {
+          if (thumbSrc !== illustration.image_url) thumbSrc = illustration.image_url;
+          else failed = true;
+        }}
+        class="block h-auto w-full scale-[1.015] transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.04] {loaded
+          ? 'opacity-100'
+          : 'opacity-0'}"
+      />
     {/if}
+
+    <!-- Hover caption (pointer devices). Touch devices get the caption below. -->
+    <div
+      class="pointer-events-none absolute inset-x-0 bottom-0 hidden translate-y-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent px-3.5 pb-3 pt-12 opacity-0 transition-all duration-300 ease-out group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 [@media(hover:hover)]:block"
+    >
+      <h3 class="truncate text-sm font-medium text-[#fff]">{illustration.title}</h3>
+      <div class="mt-1 flex items-center gap-2 text-xs text-[#fff]/75">
+        {#if ratingCount > 0}
+          <span class="inline-flex items-center gap-0.5">
+            <svg class="h-3 w-3 fill-current text-amber-300" viewBox="0 0 20 20">
+              <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" />
+            </svg>
+            {ratingAverage.toFixed(1)}
+          </span>
+        {/if}
+        {#each visibleTags as tag}
+          <span class="truncate">#{tag}</span>
+        {/each}
+      </div>
+    </div>
+  </a>
+
+  <!-- Favorite -->
+  {#if isLoggedIn}
+    <button
+      type="button"
+      on:click={handleFavorite}
+      class="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition-all duration-200 active:scale-90 {isFavorited
+        ? 'bg-white/90 opacity-100'
+        : 'bg-black/25 opacity-100 hover:bg-black/40 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100'}"
+      aria-label="Toggle favorite"
+      aria-pressed={isFavorited}
+    >
+      <svg
+        class="h-[18px] w-[18px] {popping ? 'animate-heart-pop' : ''} {isFavorited
+          ? 'fill-current text-accent-500'
+          : 'text-[#fff]'}"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        viewBox="0 0 20 20"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
+        />
+      </svg>
+    </button>
+  {:else}
+    <a
+      href="/login"
+      class="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-black/25 text-[#fff] backdrop-blur-md transition-all duration-200 hover:bg-black/40 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+      title={m.gallery_login_to_favorite()}
+      aria-label={m.gallery_login_to_favorite()}
+    >
+      <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 20 20">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
+        />
+      </svg>
+    </a>
+  {/if}
+
+  <!-- Caption for touch devices -->
+  <div class="px-1 pt-2 [@media(hover:hover)]:hidden">
+    <h3 class="truncate text-[13px] font-medium text-gray-900">{illustration.title}</h3>
   </div>
-</div>
+</article>

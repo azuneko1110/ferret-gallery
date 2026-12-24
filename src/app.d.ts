@@ -8,7 +8,10 @@ declare global {
     }
     // interface Error {}
     // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /** Set while an artwork is open in the gallery lightbox (shallow routing). */
+      artworkId?: string;
+    }
     // interface Platform {}
   }
 }
