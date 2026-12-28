@@ -32,13 +32,22 @@ npm run dev
 npm run build
 ```
 
-## Tests
+## CI checks
 
 ```bash
+npm ci
+npm run lint
 npm test
+npm run build  # Generates the Paraglide modules needed for type checking
+npm run check
+npm audit --omit=dev
 ```
 
-The tests cover server code and database permissions. Every migration is replayed in an in-memory Postgres, so they need neither Docker nor a Supabase project. CI runs the build, type check, tests and a dependency audit on each pull request.
+The tests cover server code and database permissions. Every migration is replayed in an in-memory Postgres, so they need neither Docker nor a Supabase project.
+
+GitHub Actions runs these checks on pull requests, pushes to `main` and manual runs. On pull requests, Prettier also checks changed JS, TypeScript, Svelte, CSS, JSON and YAML files. Run `npx prettier --write <file>` to format an affected file.
+
+ESLint tracks existing violations by file and rule in `eslint-suppressions.json`. Increases fail CI. After fixing a tracked issue, run `npx eslint . --prune-suppressions` and commit the updated file.
 
 ## Deployment
 
