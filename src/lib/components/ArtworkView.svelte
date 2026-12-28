@@ -73,8 +73,7 @@
     stageH = Math.max(0, r.height - (wide ? 128 : 112));
   }
 
-  // thumb (cached from the grid) → 1200px preview → original if the resized
-  // preview is missing (works uploaded before variants were generated).
+  // Upgrade the cached thumbnail to the preview. Keep the thumbnail on failure.
   function upgrade(url: string, onDone: () => void, onFail: () => void) {
     const img = new Image();
     img.decoding = 'async';
@@ -92,18 +91,19 @@
     img.src = url;
   }
 
+  let previewFailed = false;
   function loadSharp() {
-    const markSharp = () => (sharp = true);
-    upgrade(previewSrc, markSharp, () => {
-      if (artwork.image_url === previewSrc) {
-        imageFailed = true;
-        return;
-      }
-      upgrade(artwork.image_url, markSharp, () => {
-        // Keep showing the thumbnail if it rendered; otherwise give up.
+    upgrade(
+      previewSrc,
+      () => {
+        sharp = true;
+        imageFailed = false;
+      },
+      () => {
+        previewFailed = true;
         if (thumbFailed) imageFailed = true;
-      });
-    });
+      }
+    );
   }
 
   let thumbFailed = false;
@@ -114,6 +114,7 @@
 
   function handleHeroError() {
     if (displaySrc === thumbSrc) thumbFailed = true;
+    if (previewFailed || displaySrc === previewSrc) imageFailed = true;
   }
 
   // Swipe

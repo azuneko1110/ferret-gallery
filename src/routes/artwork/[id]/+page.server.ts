@@ -1,3 +1,4 @@
+import { publicArtwork } from '$lib/server/media';
 import type { PageServerLoad } from './$types';
 import { createServerClient } from '$lib/supabase/server';
 import { limitedRead } from '$lib/server/timeLimit';
@@ -26,8 +27,10 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
     throw error(404, 'Artwork not found');
   }
   if (!details || details.error) throw error(503, 'Artwork temporarily unavailable');
+  const { artwork, ...rest } = details.data as PublicDetails;
   return {
-    ...(details.data as PublicDetails),
+    ...rest,
+    artwork: publicArtwork(artwork),
     user: locals.user,
     role: locals.role,
     userRating: (own?.data as number | null) ?? null,

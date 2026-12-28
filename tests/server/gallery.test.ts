@@ -5,6 +5,12 @@ import { fakeCookies, jsonResponse } from './fakes';
 type State = 'up' | 'refused' | 'hanging';
 
 const ARTWORK = { id: 'art-1', title: 'First' };
+const CARD = {
+  ...ARTWORK,
+  thumbnail_url: '/media/art-1/thumb.webp',
+  preview_url: '/media/art-1/preview.webp',
+  image_url: '/media/art-1/preview.webp',
+};
 const RATINGS = [{ illustration_id: ARTWORK.id, average: 4.5, count: 2 }];
 
 let state: { illustrations: State; ratings: State };
@@ -49,7 +55,7 @@ async function loadGallery() {
 
 it('returns artworks with their ratings', async () => {
   expect(await loadGallery()).toEqual({
-    images: [ARTWORK],
+    images: [CARD],
     total: 1,
     tagCounts: {},
     loadError: false,
@@ -77,7 +83,7 @@ it.each(['refused', 'hanging'] as const)(
   async (outage) => {
     state.ratings = outage;
     expect(await loadGallery()).toEqual({
-      images: [ARTWORK],
+      images: [CARD],
       total: 1,
       tagCounts: {},
       loadError: false,

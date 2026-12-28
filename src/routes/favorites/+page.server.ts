@@ -1,3 +1,4 @@
+import { publicArtwork } from '$lib/server/media';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { createServerClient } from '$lib/supabase/server';
@@ -21,5 +22,5 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
     .flatMap((row) => (row.illustrations ?? []) as unknown as Artwork | Artwork[])
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
-  return { images };
+  return { images: images.map(publicArtwork) };
 };

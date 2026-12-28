@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/stores';
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -23,7 +24,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Ferret Gallery" />
   <meta property="og:title" content={data.artwork.title} />
-  <meta property="og:image" content={previewUrl(data.artwork)} />
+  <meta property="og:image" content={new URL(previewUrl(data.artwork), $page.url.origin).href} />
   {#if data.artwork.description}
     <meta property="og:description" content={data.artwork.description} />
   {/if}

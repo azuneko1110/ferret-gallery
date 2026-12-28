@@ -71,9 +71,40 @@ generates its own resized WebP variants with [sharp](https://sharp.pixelplumbing
 
 They are created in `/api/upload-complete` (`src/lib/server/imageVariants.ts`) and
 stored next to the original, e.g. `uploads/<name>.thumb.webp` and
-`uploads/<name>.preview.webp`. If a variant is missing the UI falls back to the
-original image. The `thumbnail_url` column comes from migration
+`uploads/<name>.preview.webp`. If both variants are missing the site can generate a temporary WebP on demand. The `thumbnail_url` column comes from migration
 `20261223120000_add_thumbnail_url_to_illustrations.sql`; apply it before deploying.
+
+### Serving images and checking egress
+
+The browser loads `/media/<artwork-id>/thumb.webp` and `/media/<artwork-id>/preview.webp`.
+The Node process caches up to 48 MiB of WebP data for seven days, shares in-flight downloads,
+and evicts least recently used entries first. Browsers can also cache each response for seven
+days. Image requests skip session and locale lookups. No new volume or environment variable is required.
+
+After deploying, open the same image twice with the browser cache disabled. The second
+response should show `X-Image-Cache: HIT`. Restarting the server clears its cache.
+Replacements or deletions at the same artwork ID may remain cached until expiry.
+Use a new artwork ID for immediate image changes.
+
+The site server now supplies the bandwidth for repeat views. Existing public Storage links
+and direct Supabase API clients bypass this cache. Check **Organization → Usage → Cached
+Egress** after deployment. In Supabase Logs Explorer, use the following query over the last
+24 hours to estimate Storage response bytes separately for originals and variants.
+The dashboard is authoritative for billing. Missing content lengths count as zero here.
+
+```sql
+select multiIf(
+  endsWith(log_attributes['request.path'], '.thumb.webp'), 'thumbnail',
+  endsWith(log_attributes['request.path'], '.preview.webp'), 'preview',
+  'original'
+) as kind, log_attributes['response.headers.cf_cache_status'] as cache_status,
+count(*) as requests, sum(toUInt64OrZero(log_attributes['response.headers.content_length'])) as bytes
+from logs
+where source = 'edge_logs' and log_attributes['request.method'] = 'GET'
+  and startsWith(log_attributes['request.path'], '/storage/v1/object/public/illustrations/')
+group by kind, cache_status
+order by bytes desc
+```
 
 ### Backfilling existing illustrations
 
