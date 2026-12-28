@@ -37,6 +37,7 @@ npm run build
 ```bash
 npm ci
 npm run lint
+npm run format:check
 npm test
 npm run build  # Generates the Paraglide modules needed for type checking
 npm run check
@@ -47,7 +48,11 @@ The tests cover server code and database permissions. Every migration is replaye
 
 GitHub Actions runs these checks on pull requests, pushes to `main` and manual runs. On pull requests, Prettier also checks changed JS, TypeScript, Svelte, CSS, JSON and YAML files. Run `npx prettier --write <file>` to format an affected file.
 
-ESLint tracks existing violations by file and rule in `eslint-suppressions.json`. Increases fail CI. After fixing a tracked issue, run `npx eslint . --prune-suppressions` and commit the updated file.
+### Browser tests
+
+Run `npx playwright install chromium --only-shell` once and `npm run test:e2e` to build and test the production app. Playwright starts the app on 127.0.0.1:4180 with a local Supabase fixture on port 4181. No project credentials are required. The test build goes to `build-e2e/` so it leaves the normal production output intact.
+
+CI retains screenshots and traces from failed tests for seven days. Inspect a trace with `npx playwright show-trace <trace.zip>`.
 
 ## Deployment
 

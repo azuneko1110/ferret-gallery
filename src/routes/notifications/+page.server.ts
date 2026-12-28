@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ locals, cookies, url }) => {
     .from('notifications')
     .select(
       'id, type, illustration_id, actor_name, comment_preview, rating_value, is_read, created_at, updated_at',
-      { count: 'exact' },
+      { count: 'exact' }
     )
     .eq('recipient_id', locals.user.id)
     .order('created_at', { ascending: false })

@@ -33,7 +33,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 };
 
 export const actions: Actions = {
-  createUser: async ({ request, locals, cookies }) => {
+  createUser: async ({ request, locals }) => {
     if (!locals.user || locals.role !== 'admin') {
       return fail(403, { error: 'Admin access required.' });
     }

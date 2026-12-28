@@ -9,3 +9,7 @@ src/lib/paraglide
 deploy/.env
 *.log
 .DS_Store
+
+build-e2e
+test-results
+playwright-report

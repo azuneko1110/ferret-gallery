@@ -3,8 +3,7 @@ import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
 import { thumbnailUrl } from '$lib/utils/imageUrl';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface NotificationRow {
   id: string;
@@ -60,7 +59,7 @@ export const GET: RequestHandler = async ({ url, locals, cookies }) => {
     .from('notifications')
     .select(
       'id, type, illustration_id, actor_name, comment_preview, rating_value, is_read, created_at, updated_at',
-      { count: 'exact' },
+      { count: 'exact' }
     )
     .eq('recipient_id', locals.user.id)
     .order('created_at', { ascending: false })

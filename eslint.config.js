@@ -6,7 +6,14 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['build/**', '.svelte-kit/**', 'src/lib/paraglide/**']),
+  globalIgnores([
+    'build/**',
+    'build-e2e/**',
+    'test-results/**',
+    'playwright-report/**',
+    '.svelte-kit/**',
+    'src/lib/paraglide/**',
+  ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   svelte.configs.recommended,

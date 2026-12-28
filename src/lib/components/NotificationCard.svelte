@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
+  import type { ArtworkNotification } from '$lib/types/notification';
   import * as m from '$lib/paraglide/messages';
   import { goto } from '$app/navigation';
 
-  export let n: any;
+  export let n: ArtworkNotification;
 
   function formatRelative(ts: string): string {
     const now = Date.now();
@@ -34,7 +36,7 @@
       }).catch(() => {});
     }
     const anchor = n.type === 'comment' ? '#comments' : '#rating';
-    goto(`/artwork/${n.illustration_id}${anchor}`);
+    goto(resolve(`/artwork/${n.illustration_id}${anchor}`));
   }
 
   async function deleteNotification(e: Event) {
@@ -70,7 +72,10 @@
     <div class="h-12 w-12 flex-shrink-0 rounded-xl bg-gray-200"></div>
   {/if}
 
-  <button on:click={clickNotification} class="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-2xl">
+  <button
+    on:click={clickNotification}
+    class="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-2xl"
+  >
     <p class="text-sm leading-snug text-gray-900">
       <span class="font-medium">{n.actor_name}</span>
       <span class="text-gray-600">
@@ -88,7 +93,9 @@
 
     {#if n.type === 'rating' && n.rating_value}
       <p class="mt-1 text-sm tracking-wider text-amber-400">
-        {'★'.repeat(n.rating_value)}<span class="text-gray-300">{'★'.repeat(5 - n.rating_value)}</span>
+        {'★'.repeat(n.rating_value)}<span class="text-gray-300"
+          >{'★'.repeat(5 - n.rating_value)}</span
+        >
       </p>
     {/if}
 
@@ -105,8 +112,18 @@
       title={m.notifications_delete()}
       aria-label={m.notifications_delete()}
     >
-      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4h6v3" />
+      <svg
+        class="h-4 w-4"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4h6v3"
+        />
       </svg>
     </button>
   </div>

@@ -12,9 +12,7 @@ export function createServerClient(cookies: Cookies) {
       persistSession: false,
     },
     global: {
-      headers: sessionCookie
-        ? { Authorization: `Bearer ${sessionCookie}` }
-        : {},
+      headers: sessionCookie ? { Authorization: `Bearer ${sessionCookie}` } : {},
     },
   });
 }
