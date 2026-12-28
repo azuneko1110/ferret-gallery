@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readDetails } from '$lib/details';
   import { favorites } from '$lib/stores/favorites';
   import { gallerySearch } from '$lib/stores/search';
   import { onMount, tick } from 'svelte';
@@ -35,6 +36,9 @@
 
   onMount(() => {
     if (isLoggedIn) favorites.init();
+    return () => {
+      document.documentElement.style.overflow = '';
+    };
   });
 
   // ---- Tags ---------------------------------------------------------------
@@ -49,7 +53,7 @@
   $: ubiquitousTags = new Set(
     images.length >= 5
       ? [...tagCounts].filter(([, c]) => c >= images.length * 0.8).map(([t]) => t)
-      : [],
+      : []
   );
 
   $: tagsByFrequency = [...tagCounts.entries()]
@@ -63,7 +67,7 @@
   })();
 
   $: panelTags = tagsByFrequency.filter(
-    (t) => tagSearch === '' || t.toLowerCase().includes(tagSearch.trim().toLowerCase()),
+    (t) => tagSearch === '' || t.toLowerCase().includes(tagSearch.trim().toLowerCase())
   );
 
   function toggleTag(tag: string) {
@@ -89,7 +93,8 @@
       query === '' ||
       img.title.toLowerCase().includes(query) ||
       img.tags.some((tag) => tag.toLowerCase().includes(query));
-    const matchesTag = selectedTags.size === 0 || [...selectedTags].every((t) => img.tags.includes(t));
+    const matchesTag =
+      selectedTags.size === 0 || [...selectedTags].every((t) => img.tags.includes(t));
     return matchesSearch && matchesTag;
   });
 
@@ -163,6 +168,7 @@
   // full artwork page, and the browser back button closes the lightbox.
 
   let detailsCache: Record<string, ArtworkDetails> = {};
+  let failed: Record<string, boolean> = {};
   const inflight = new Set<string>();
   let aspects: Record<string, number> = {};
   let closeResolver: (() => void) | null = null;
@@ -193,23 +199,13 @@
   async function loadDetails(id: string) {
     if (detailsCache[id] || inflight.has(id)) return;
     inflight.add(id);
+    // Give retries a fresh preload key if the previous request is still pending.
+    const href = `/artwork/${id}` + (failed[id] ? `?retry=${Date.now()}` : '');
+    failed[id] = false;
     try {
-      const result = await preloadData(`/artwork/${id}`);
-      if (result.type === 'loaded' && result.status === 200) {
-        const d = result.data as Partial<ArtworkDetails>;
-        detailsCache = {
-          ...detailsCache,
-          [id]: {
-            favoriteCount: d.favoriteCount ?? 0,
-            comments: d.comments ?? [],
-            ratingAverage: d.ratingAverage ?? 0,
-            ratingCount: d.ratingCount ?? 0,
-            userRating: d.userRating ?? null,
-          },
-        };
-      }
-    } catch {
-      // the panel keeps its loading state; the full page still works
+      const details = await readDetails(() => preloadData(href));
+      if (details) detailsCache[id] = details;
+      else failed[id] = true;
     } finally {
       inflight.delete(id);
     }
@@ -228,7 +224,6 @@
     const img = sortedImages[index];
     if (!img) return;
     new Image().src = thumbnailUrl(img);
-    loadDetails(img.id);
   }
 
   function cardImage(id: string) {
@@ -299,7 +294,7 @@
             }
           }, 600);
           history.back();
-        }),
+        })
     );
     transition.finished.finally(() => {
       cardImg.style.viewTransitionName = '';
@@ -317,7 +312,9 @@
 <section class="mx-auto max-w-7xl px-4 pb-6 pt-10 sm:px-6 sm:pt-14 lg:px-8">
   <div class="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <h1 class="text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">{m.gallery_title()}</h1>
+      <h1 class="text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">
+        {m.gallery_title()}
+      </h1>
       <p class="mt-3 text-[15px] text-gray-500">
         {m.home_subtitle()}
         {#if images.length > 0}
@@ -326,7 +323,6 @@
         {/if}
       </p>
     </div>
-
   </div>
 </section>
 
@@ -335,7 +331,9 @@
   <div class="sticky top-[68px] z-40 sm:top-[72px]">
     <!-- Background lives on its own layer: a backdrop-filter on the bar itself
          would trap the mobile tag sheet (position: fixed) inside it. -->
-    <div class="absolute inset-0 -top-2 bg-gray-50/85 backdrop-blur-xl [mask-image:linear-gradient(to_bottom,black_75%,transparent)]"></div>
+    <div
+      class="absolute inset-0 -top-2 bg-gray-50/85 backdrop-blur-xl [mask-image:linear-gradient(to_bottom,black_75%,transparent)]"
+    ></div>
 
     <div class="relative mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
       <!-- Quick tags -->
@@ -368,18 +366,28 @@
         <button
           type="button"
           on:click={() => togglePanel('tags')}
-          class="chip gap-1.5 border border-gray-200 bg-white {openPanel === 'tags' ? 'border-gray-300' : ''}"
+          class="chip gap-1.5 border border-gray-200 bg-white {openPanel === 'tags'
+            ? 'border-gray-300'
+            : ''}"
           aria-haspopup="dialog"
           aria-expanded={openPanel === 'tags'}
         >
-          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <svg
+            class="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+          >
             <path stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8" />
             <circle cx="16" cy="7" r="2" />
             <circle cx="10" cy="17" r="2" />
           </svg>
           <span class="hidden sm:inline">{m.gallery_all_tags()}</span>
           {#if selectedTags.size > 0}
-            <span class="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-500 px-1 text-[11px] font-semibold tabular-nums text-[#fff]">
+            <span
+              class="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-500 px-1 text-[11px] font-semibold tabular-nums text-[#fff]"
+            >
               {selectedTags.size}
             </span>
           {/if}
@@ -422,7 +430,11 @@
                 />
               </div>
               {#if selectedTags.size > 0}
-                <button type="button" on:click={clearTags} class="shrink-0 px-2 text-sm text-gray-500 hover:text-gray-900">
+                <button
+                  type="button"
+                  on:click={clearTags}
+                  class="shrink-0 px-2 text-sm text-gray-500 hover:text-gray-900"
+                >
                   {m.gallery_clear_filters()}
                 </button>
               {/if}
@@ -441,7 +453,9 @@
                       aria-pressed={selectedTags.has(tag)}
                     >
                       {tag}
-                      <span class="ml-1 text-[11px] tabular-nums opacity-50">{tagCounts.get(tag)}</span>
+                      <span class="ml-1 text-[11px] tabular-nums opacity-50"
+                        >{tagCounts.get(tag)}</span
+                      >
                     </button>
                   {/each}
                 </div>
@@ -449,7 +463,11 @@
             </div>
 
             <div class="border-t border-gray-100 p-3 sm:hidden">
-              <button type="button" class="btn-primary w-full py-2.5" on:click={() => (openPanel = null)}>
+              <button
+                type="button"
+                class="btn-primary w-full py-2.5"
+                on:click={() => (openPanel = null)}
+              >
                 {m.gallery_done()}
               </button>
             </div>
@@ -462,16 +480,34 @@
         <button
           type="button"
           on:click={() => togglePanel('sort')}
-          class="chip gap-1 border border-gray-200 bg-white {openPanel === 'sort' ? 'border-gray-300' : ''}"
+          class="chip gap-1 border border-gray-200 bg-white {openPanel === 'sort'
+            ? 'border-gray-300'
+            : ''}"
           aria-haspopup="menu"
           aria-expanded={openPanel === 'sort'}
           aria-label={m.gallery_sort()}
         >
-          <svg class="h-4 w-4 sm:hidden" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
+          <svg
+            class="h-4 w-4 sm:hidden"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"
+            />
           </svg>
           <span class="hidden sm:inline">{sortLabels[sortMode]}</span>
-          <svg class="hidden h-3.5 w-3.5 text-gray-400 sm:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg
+            class="hidden h-3.5 w-3.5 text-gray-400 sm:block"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
           </svg>
         </button>
@@ -487,7 +523,13 @@
               >
                 {sortLabels[mode]}
                 {#if sortMode === mode}
-                  <svg class="h-4 w-4 text-accent-500" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24">
+                  <svg
+                    class="h-4 w-4 text-accent-500"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.25"
+                    viewBox="0 0 24 24"
+                  >
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 {/if}
@@ -506,7 +548,11 @@
     <div class="mb-4 flex items-center gap-2 text-sm text-gray-500">
       <span class="tabular-nums">{m.gallery_results({ count: sortedImages.length })}</span>
       <span class="text-gray-300">·</span>
-      <button type="button" on:click={clearFilters} class="font-medium text-gray-700 underline-offset-4 hover:text-gray-900 hover:underline">
+      <button
+        type="button"
+        on:click={clearFilters}
+        class="font-medium text-gray-700 underline-offset-4 hover:text-gray-900 hover:underline"
+      >
         {m.gallery_clear_filters()}
       </button>
     </div>
@@ -514,18 +560,40 @@
 
   {#if loadError}
     <div class="flex flex-col items-center py-24 text-center">
-      <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v5M12 16.5h.01M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" />
+      <div
+        class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500"
+      >
+        <svg
+          class="h-6 w-6"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M12 8v5M12 16.5h.01M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"
+          />
         </svg>
       </div>
       <p class="text-gray-700">{m.gallery_error()}</p>
-      <button type="button" class="btn-secondary mt-5" on:click={() => location.reload()}>{m.image_retry()}</button>
+      <button type="button" class="btn-secondary mt-5" on:click={() => location.reload()}
+        >{m.image_retry()}</button
+      >
     </div>
   {:else if sortedImages.length === 0}
     <div class="flex flex-col items-center py-24 text-center">
-      <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+      <div
+        class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400"
+      >
+        <svg
+          class="h-6 w-6"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          viewBox="0 0 24 24"
+        >
           {#if images.length === 0}
             <rect x="3" y="4" width="18" height="16" rx="2" />
             <path stroke-linecap="round" d="M3 16l5-5 4 4 3-3 6 6M15 9h.01" />
@@ -542,7 +610,9 @@
         {/if}
       {:else}
         <p class="text-gray-600">{m.gallery_no_results()}</p>
-        <button type="button" class="btn-secondary mt-5" on:click={clearFilters}>{m.gallery_clear_filters()}</button>
+        <button type="button" class="btn-secondary mt-5" on:click={clearFilters}
+          >{m.gallery_clear_filters()}</button
+        >
       {/if}
     </div>
   {:else}
@@ -574,6 +644,8 @@
         mode="overlay"
         artwork={current}
         details={detailsCache[current.id] ?? null}
+        detailsFailed={failed[current.id] ?? false}
+        on:retry={() => loadDetails(current.id)}
         viewer={{ user: data?.user ?? null, role: data?.role ?? null }}
         hasPrev={openIndex > 0}
         hasNext={openIndex >= 0 && openIndex < sortedImages.length - 1}

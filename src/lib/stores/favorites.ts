@@ -4,6 +4,13 @@ import { browser } from '$app/environment';
 function createFavoritesStore() {
   const { subscribe, set, update } = writable<string[]>([]);
 
+  const pending = new Set<string>();
+  let loading: Set<string> | undefined;
+  function seed(ids: string[]) {
+    loading = undefined;
+    set(ids);
+  }
+
   function current(): string[] {
     let value: string[] = [];
     subscribe((favs) => {
@@ -16,21 +23,35 @@ function createFavoritesStore() {
     subscribe,
     init: async () => {
       if (!browser) return;
+      // Preserve writes overlapping this read, including ones already in flight.
+      const touched = new Set(pending);
+      loading = touched;
       try {
         const res = await fetch('/api/favorites');
         if (!res.ok) return;
         const body = await res.json();
-        set(Array.isArray(body?.favorites) ? body.favorites : []);
+        if (loading !== touched || !Array.isArray(body?.favorites)) return;
+        const ids = new Set<string>(body.favorites);
+        const local = new Set(current());
+        for (const id of touched) {
+          if (local.has(id)) ids.add(id);
+          else ids.delete(id);
+        }
+        set([...ids]);
       } catch (err) {
         console.error('Could not load favourites:', err);
+      } finally {
+        if (loading === touched) loading = undefined;
       }
     },
     /** Replaces the list with ids already loaded by a page. */
-    seed: (ids: string[]) => set(ids),
-    reset: () => set([]),
+    seed,
+    reset: () => seed([]),
     /** Resolves to false when the server refused and the change was rolled back. */
     toggle: async (id: string): Promise<boolean> => {
-      if (!browser) return false;
+      if (!browser || pending.has(id)) return false;
+      pending.add(id);
+      loading?.add(id);
 
       const isCurrentlyFavorite = current().includes(id);
 
@@ -58,6 +79,8 @@ function createFavoritesStore() {
           update((favs) => favs.filter((f) => f !== id));
         }
         return false;
+      } finally {
+        pending.delete(id);
       }
     },
     isFavorite: (id: string) => current().includes(id),

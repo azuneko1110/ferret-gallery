@@ -8,7 +8,7 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { favorites } from '$lib/stores/favorites';
-  import { getVisitorId } from '$lib/stores/visitorId';
+  import { getVisitorId, readVisitorRating } from '$lib/stores/visitorId';
   import StarRating from '$lib/components/StarRating.svelte';
   import { previewUrl, thumbnailUrl } from '$lib/utils/imageUrl';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -18,6 +18,7 @@
   export let artwork: Artwork;
   /** null while still loading (lightbox opens before the server answers). */
   export let details: ArtworkDetails | null = null;
+  export let detailsFailed = false;
   export let viewer: Viewer;
   export let mode: 'page' | 'overlay' = 'page';
   export let hasPrev = false;
@@ -31,6 +32,7 @@
     prev: void;
     next: void;
     close: void;
+    retry: void;
     /** The visitor changed something; lets the gallery keep its cache current. */
     detailschange: { id: string; details: ArtworkDetails };
   }>();
@@ -152,13 +154,25 @@
   let ratingCount = 0;
   let userRating: number | null = null;
   let detailsReady = false;
+  let visitorRating: number | null = null;
+  const lookup = new AbortController();
+  onMount(() => {
+    if (!viewer.user) {
+      readVisitorRating(artwork.id, lookup.signal).then((value) => {
+        if (lookup.signal.aborted) return;
+        visitorRating = value;
+        if (detailsReady && userRating === null) userRating = value;
+      });
+    }
+    return () => lookup.abort();
+  });
 
   $: if (details && !detailsReady) {
     comments = details.comments ?? [];
     favCount = details.favoriteCount;
     ratingAverage = details.ratingAverage;
     ratingCount = details.ratingCount;
-    userRating = details.userRating;
+    userRating = details.userRating ?? visitorRating;
     detailsReady = true;
   }
 
@@ -215,6 +229,7 @@
         return;
       }
       const body = await res.json();
+      lookup.abort();
       userRating = body.rating;
       ratingAverage = body.aggregate.average;
       ratingCount = body.aggregate.count;
@@ -332,7 +347,7 @@
       }
       const { comment } = await res.json();
       comments = comments.map((c) =>
-        c.id === commentId ? { ...c, content: comment.content, updated_at: comment.updated_at } : c,
+        c.id === commentId ? { ...c, content: comment.content, updated_at: comment.updated_at } : c
       );
       notifyDetailsChange();
       cancelEdit();
@@ -416,7 +431,9 @@
   <!-- ===== Stage ===== -->
   <div
     bind:this={stageEl}
-    class="relative h-[68dvh] shrink-0 overflow-hidden lg:h-full {mode === 'page' ? 'bg-[#0c0c0d]' : ''}"
+    class="relative h-[68dvh] shrink-0 overflow-hidden lg:h-full {mode === 'page'
+      ? 'bg-[#0c0c0d]'
+      : ''}"
     on:touchstart|passive={onTouchStart}
     on:touchend={onTouchEnd}
     role="group"
@@ -443,7 +460,9 @@
           class:invisible={thumbFailed && displaySrc === thumbSrc}
           class="artwork-hero relative rounded-xl object-contain shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] transition-[filter] duration-500 {sharp
             ? ''
-            : 'blur-[1.5px]'} {fitted ? '' : 'max-h-[calc(100%-3rem)] max-w-[calc(100%-3rem)] sm:max-h-[calc(100%-8rem)] sm:max-w-[calc(100%-8rem)]'}"
+            : 'blur-[1.5px]'} {fitted
+            ? ''
+            : 'max-h-[calc(100%-3rem)] max-w-[calc(100%-3rem)] sm:max-h-[calc(100%-8rem)] sm:max-w-[calc(100%-8rem)]'}"
           style={fitted ? `width:${fitted.w}px;height:${fitted.h}px;` : ''}
         />
       {/if}
@@ -452,21 +471,40 @@
     <!-- Top bar -->
     <div class="absolute inset-x-0 top-0 flex items-center justify-between p-3 sm:p-4">
       {#if mode === 'overlay'}
-        <button type="button" class="glass-btn" on:click={() => dispatch('close')} aria-label={m.modal_close()}>
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <button
+          type="button"
+          class="glass-btn"
+          on:click={() => dispatch('close')}
+          aria-label={m.modal_close()}
+        >
+          <svg
+            class="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+          >
             <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       {:else}
         <a href="/gallery" class="glass-btn w-auto gap-1.5 pl-2.5 pr-4 text-sm font-medium">
-          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg
+            class="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
           {m.artwork_back_to_gallery()}
         </a>
       {/if}
       {#if position}
-        <span class="rounded-full bg-black/30 px-3 py-1 text-xs font-medium tabular-nums text-[#fff]/80 backdrop-blur-md">
+        <span
+          class="rounded-full bg-black/30 px-3 py-1 text-xs font-medium tabular-nums text-[#fff]/80 backdrop-blur-md"
+        >
           {position}
         </span>
       {/if}
@@ -512,7 +550,9 @@
           <span class="text-gray-300">·</span>
           <span class="inline-flex items-center gap-1">
             <svg class="h-3.5 w-3.5 fill-amber-400" viewBox="0 0 20 20">
-              <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" />
+              <path
+                d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z"
+              />
             </svg>
             <span class="tabular-nums">{ratingAverage.toFixed(1)}</span>
             <span class="text-gray-400">({ratingCount})</span>
@@ -521,7 +561,9 @@
       </div>
 
       {#if artwork.description}
-        <p class="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed text-gray-600">{artwork.description}</p>
+        <p class="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed text-gray-600">
+          {artwork.description}
+        </p>
       {/if}
 
       <!-- Actions -->
@@ -536,7 +578,9 @@
             : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100'}"
         >
           <svg
-            class="h-[18px] w-[18px] {favPop ? 'animate-heart-pop' : ''} {isFavorited ? 'fill-current' : ''}"
+            class="h-[18px] w-[18px] {favPop ? 'animate-heart-pop' : ''} {isFavorited
+              ? 'fill-current'
+              : ''}"
             fill="none"
             stroke="currentColor"
             stroke-width="2"
@@ -556,13 +600,29 @@
           class="inline-flex h-10 items-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-all duration-200 hover:border-gray-300 hover:bg-gray-100 active:scale-95"
         >
           {#if shareCopied}
-            <svg class="h-[18px] w-[18px] text-accent-500" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24">
+            <svg
+              class="h-[18px] w-[18px] text-accent-500"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.25"
+              viewBox="0 0 24 24"
+            >
               <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
             </svg>
             {m.artwork_share_copied()}
           {:else}
-            <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4l4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+            <svg
+              class="h-[18px] w-[18px]"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 15V3m0 0L8 7m4-4l4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"
+              />
             </svg>
             {m.artwork_share()}
           {/if}
@@ -576,8 +636,18 @@
             title={m.artwork_view_details()}
             aria-label={m.artwork_view_details()}
           >
-            <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-8 8M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4" />
+            <svg
+              class="h-[18px] w-[18px]"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M14 4h6v6M20 4l-8 8M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4"
+              />
             </svg>
           </a>
         {/if}
@@ -587,113 +657,154 @@
       {#if artwork.tags.length > 0}
         <div class="mt-5 flex flex-wrap gap-1.5">
           {#each artwork.tags as tag}
-            <span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">#{tag}</span>
+            <span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600"
+              >#{tag}</span
+            >
           {/each}
         </div>
       {/if}
 
-      <!-- Rating -->
-      <section id="rating" class="mt-6 scroll-mt-6 rounded-2xl bg-gray-50 p-4 ring-1 ring-inset ring-gray-200/60">
-        <div class="mb-2.5 flex items-center justify-between">
-          <h2 class="text-sm font-medium text-gray-900">{m.rating_title()}</h2>
-          {#if userRating}
-            <span class="text-xs text-gray-500">{m.rating_your_rating()} · {userRating}/5</span>
-          {/if}
+      {#if detailsFailed}
+        <div role="alert" class="mt-6">
+          <p>{m.artwork_details_error()}</p>
+          <button type="button" class="btn-secondary mt-3" on:click={() => dispatch('retry')}
+            >{m.image_retry()}</button
+          >
         </div>
-        {#if detailsReady}
-          <StarRating
-            interactive={true}
-            {userRating}
-            disabled={isSubmittingRating}
-            on:select={(e) => submitRating(e.detail.rating)}
-          />
-          {#if isSubmittingRating}
-            <p class="mt-2 text-xs text-gray-500">{m.rating_submitting()}</p>
-          {/if}
-          {#if ratingError}
-            <p class="mt-2 text-xs text-red-500">{ratingError}</p>
-          {/if}
-        {:else}
-          <div class="h-5 w-32 animate-pulse rounded-full bg-gray-200/70"></div>
-        {/if}
-      </section>
-
-      <!-- Comments -->
-      <section id="comments" class="mt-7 scroll-mt-6">
-        <h2 class="mb-4 flex items-baseline gap-2 text-base font-semibold text-gray-900">
-          {m.comments_title()}
-          {#if detailsReady}<span class="text-sm font-normal tabular-nums text-gray-400">{comments.length}</span>{/if}
-        </h2>
-
-        {#if !detailsReady}
-          <div class="space-y-4">
-            {#each Array(2) as _, i (i)}
-              <div class="flex gap-3">
-                <div class="h-8 w-8 shrink-0 animate-pulse rounded-full bg-gray-200/70"></div>
-                <div class="flex-1 space-y-2 pt-1">
-                  <div class="h-3 w-24 animate-pulse rounded-full bg-gray-200/70"></div>
-                  <div class="h-3 w-full animate-pulse rounded-full bg-gray-200/70"></div>
-                </div>
-              </div>
-            {/each}
+      {:else}
+        <!-- Rating -->
+        <section
+          id="rating"
+          class="mt-6 scroll-mt-6 rounded-2xl bg-gray-50 p-4 ring-1 ring-inset ring-gray-200/60"
+        >
+          <div class="mb-2.5 flex items-center justify-between">
+            <h2 class="text-sm font-medium text-gray-900">{m.rating_title()}</h2>
+            {#if userRating}
+              <span class="text-xs text-gray-500">{m.rating_your_rating()} · {userRating}/5</span>
+            {/if}
           </div>
-        {:else if comments.length === 0}
-          <p class="text-sm text-gray-400">{m.comments_none()}</p>
-        {:else}
-          <ul class="space-y-5">
-            {#each comments as comment (comment.id)}
-              <li class="flex gap-3">
-                <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-600">
-                  {initials(comment.author_username)}
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <span class="truncate text-sm font-medium text-gray-900">{comment.author_username}</span>
-                    <span class="shrink-0 text-xs text-gray-400">
-                      {formatRelative(comment.updated_at)}
-                      {#if comment.updated_at !== comment.created_at}
-                        <span class="ml-1 text-gray-300">(edited)</span>
-                      {/if}
-                    </span>
-                  </div>
+          {#if detailsReady}
+            <StarRating
+              interactive={true}
+              {userRating}
+              disabled={isSubmittingRating}
+              on:select={(e) => submitRating(e.detail.rating)}
+            />
+            {#if isSubmittingRating}
+              <p class="mt-2 text-xs text-gray-500">{m.rating_submitting()}</p>
+            {/if}
+            {#if ratingError}
+              <p class="mt-2 text-xs text-red-500">{ratingError}</p>
+            {/if}
+          {:else}
+            <div class="h-5 w-32 animate-pulse rounded-full bg-gray-200/70"></div>
+          {/if}
+        </section>
 
-                  {#if editingId === comment.id}
-                    <textarea
-                      bind:value={editText}
-                      class="input-field mt-2 resize-none"
-                      rows="3"
-                      maxlength="2000"
-                    ></textarea>
-                    {#if editError}<p class="mt-1.5 text-xs text-red-500">{editError}</p>{/if}
-                    <div class="mt-2 flex gap-2">
-                      <button type="button" on:click={() => saveEdit(comment.id)} disabled={isEditing} class="btn-primary px-3.5 py-1.5 text-xs">
-                        {isEditing ? m.comments_editing() : m.comments_save()}
-                      </button>
-                      <button type="button" on:click={cancelEdit} class="btn-secondary px-3.5 py-1.5 text-xs">
-                        {m.comments_cancel()}
-                      </button>
-                    </div>
-                  {:else}
-                    <p class="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700">{comment.content}</p>
-                    {#if canDelete(comment)}
-                      <div class="mt-1.5 flex gap-3">
-                        {#if canEdit(comment)}
-                          <button type="button" on:click={() => startEdit(comment)} class="text-xs font-medium text-gray-400 hover:text-gray-700">
-                            {m.comments_edit()}
-                          </button>
+        <!-- Comments -->
+        <section id="comments" class="mt-7 scroll-mt-6">
+          <h2 class="mb-4 flex items-baseline gap-2 text-base font-semibold text-gray-900">
+            {m.comments_title()}
+            {#if detailsReady}<span class="text-sm font-normal tabular-nums text-gray-400"
+                >{comments.length}</span
+              >{/if}
+          </h2>
+
+          {#if !detailsReady}
+            <div class="space-y-4">
+              {#each Array(2) as _, i (i)}
+                <div class="flex gap-3">
+                  <div class="h-8 w-8 shrink-0 animate-pulse rounded-full bg-gray-200/70"></div>
+                  <div class="flex-1 space-y-2 pt-1">
+                    <div class="h-3 w-24 animate-pulse rounded-full bg-gray-200/70"></div>
+                    <div class="h-3 w-full animate-pulse rounded-full bg-gray-200/70"></div>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {:else if comments.length === 0}
+            <p class="text-sm text-gray-400">{m.comments_none()}</p>
+          {:else}
+            <ul class="space-y-5">
+              {#each comments as comment (comment.id)}
+                <li class="flex gap-3">
+                  <div
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[11px] font-semibold text-gray-600"
+                  >
+                    {initials(comment.author_username)}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="truncate text-sm font-medium text-gray-900"
+                        >{comment.author_username}</span
+                      >
+                      <span class="shrink-0 text-xs text-gray-400">
+                        {formatRelative(comment.updated_at)}
+                        {#if comment.updated_at !== comment.created_at}
+                          <span class="ml-1 text-gray-300">(edited)</span>
                         {/if}
-                        <button type="button" on:click={() => deleteComment(comment.id)} class="text-xs font-medium text-gray-400 hover:text-red-600">
-                          {m.comments_delete()}
+                      </span>
+                    </div>
+
+                    {#if editingId === comment.id}
+                      <textarea
+                        bind:value={editText}
+                        class="input-field mt-2 resize-none"
+                        rows="3"
+                        maxlength="2000"
+                      ></textarea>
+                      {#if editError}<p class="mt-1.5 text-xs text-red-500">{editError}</p>{/if}
+                      <div class="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          on:click={() => saveEdit(comment.id)}
+                          disabled={isEditing}
+                          class="btn-primary px-3.5 py-1.5 text-xs"
+                        >
+                          {isEditing ? m.comments_editing() : m.comments_save()}
+                        </button>
+                        <button
+                          type="button"
+                          on:click={cancelEdit}
+                          class="btn-secondary px-3.5 py-1.5 text-xs"
+                        >
+                          {m.comments_cancel()}
                         </button>
                       </div>
+                    {:else}
+                      <p
+                        class="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700"
+                      >
+                        {comment.content}
+                      </p>
+                      {#if canDelete(comment)}
+                        <div class="mt-1.5 flex gap-3">
+                          {#if canEdit(comment)}
+                            <button
+                              type="button"
+                              on:click={() => startEdit(comment)}
+                              class="text-xs font-medium text-gray-400 hover:text-gray-700"
+                            >
+                              {m.comments_edit()}
+                            </button>
+                          {/if}
+                          <button
+                            type="button"
+                            on:click={() => deleteComment(comment.id)}
+                            class="text-xs font-medium text-gray-400 hover:text-red-600"
+                          >
+                            {m.comments_delete()}
+                          </button>
+                        </div>
+                      {/if}
                     {/if}
-                  {/if}
-                </div>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </section>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+      {/if}
     </div>
 
     <!-- Composer -->
@@ -713,7 +824,9 @@
           }}
         ></textarea>
         <div class="flex items-center justify-between px-3 pb-2.5">
-          <span class="text-[11px] text-gray-400">{commentText.length > 1800 ? `${commentText.length}/2000` : ''}</span>
+          <span class="text-[11px] text-gray-400"
+            >{commentText.length > 1800 ? `${commentText.length}/2000` : ''}</span
+          >
           <button
             type="button"
             on:click={postComment}
