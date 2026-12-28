@@ -3,8 +3,8 @@ import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
 import { generateVariantsFor } from '$lib/server/imageVariants';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UPLOAD_PATH =
+  /^uploads\/\d+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|png|gif|webp|avif)$/;
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 
 const MAX_TITLE_LENGTH = 200;
@@ -45,8 +45,7 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
     throw error(400, 'Please enter a title of up to 200 characters.');
   }
 
-  const descStr =
-    typeof description === 'string' ? description.trim() : '';
+  const descStr = typeof description === 'string' ? description.trim() : '';
   if (descStr.length > MAX_DESCRIPTION_LENGTH) {
     throw error(400, 'The description is too long.');
   }
@@ -65,11 +64,26 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
     throw error(400, 'Please add at least one tag.');
   }
 
-  if (typeof storagePath !== 'string' || !storagePath.startsWith('uploads/')) {
+  // The signing endpoint embeds a fresh UUID in every path. Reuse it as
+  // the primary key so concurrent completions cannot create duplicate rows.
+  const id = typeof storagePath === 'string' && UPLOAD_PATH.exec(storagePath)?.[1];
+  if (typeof storagePath !== 'string' || !id) {
     throw error(400, 'Invalid storage path.');
   }
 
   const supabase = createServerClient(cookies);
+
+  async function saved() {
+    const { data, error: lookupError } = await supabase
+      .from('illustrations')
+      .select('storage_path')
+      .eq('id', id)
+      .maybeSingle();
+    if (lookupError) throw error(503, 'Could not verify upload. Please retry.');
+    if (data && data.storage_path !== storagePath) throw error(409, 'Upload ID already used.');
+    return !!data;
+  }
+  if (await saved()) return json({ success: true });
 
   // Verify the file actually exists in storage before creating the DB record
   const { data: fileInfo, error: statErr } = await supabase.storage
@@ -79,13 +93,11 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
       limit: 1,
     });
 
-  if (statErr || !fileInfo || fileInfo.length === 0) {
+  if (statErr || fileInfo?.[0]?.name !== storagePath.slice('uploads/'.length)) {
     throw error(400, 'The uploaded file could not be found. Please try again.');
   }
 
-  const { data: publicUrlData } = supabase.storage
-    .from('illustrations')
-    .getPublicUrl(storagePath);
+  const { data: publicUrlData } = supabase.storage.from('illustrations').getPublicUrl(storagePath);
 
   const imageUrl = publicUrlData.publicUrl;
   if (!isOwnStorageUrl(imageUrl)) {
@@ -98,19 +110,19 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
   // scripts/backfill-thumbnails.ts can fill them in later.
   let thumbnailUrl: string | null = null;
   let previewUrl: string | null = null;
-  let variantPaths: string[] = [];
+
   try {
     const variants = await generateVariantsFor(supabase, storagePath);
     if (isOwnStorageUrl(variants.thumbnailUrl) && isOwnStorageUrl(variants.previewUrl)) {
       thumbnailUrl = variants.thumbnailUrl;
       previewUrl = variants.previewUrl;
     }
-    variantPaths = variants.paths;
   } catch (variantErr) {
     console.error('Image variant generation failed:', variantErr);
   }
 
   const { error: dbError } = await supabase.from('illustrations').insert({
+    id,
     title,
     description: descStr || null,
     tags: tagsArray,
@@ -121,10 +133,11 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
   });
 
   if (dbError) {
+    // A lost response can mean the insert committed. Even an empty read
+    // can race another completion, so never delete files on this path.
+    if (await saved()) return json({ success: true });
     console.error('Illustration insert failed:', dbError);
-    // Clean up the orphaned storage objects
-    await supabase.storage.from('illustrations').remove([storagePath, ...variantPaths]);
-    throw error(400, 'Could not save the artwork record.');
+    throw error(503, 'Could not confirm the artwork was saved. Please retry.');
   }
 
   return json({ success: true });
