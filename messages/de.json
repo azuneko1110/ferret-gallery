@@ -105,6 +105,7 @@
   "comments_too_long": "Kommentar darf höchstens 2000 Zeichen lang sein.",
   "comments_post_error": "Kommentar konnte nicht gesendet werden. Bitte erneut versuchen.",
   "comments_session_expired": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an, um zu kommentieren.",
+  "rate_limited": "Zu viele Anfragen. Bitte versuche es später erneut.",
   "comments_delete_confirm": "Diesen Kommentar löschen?",
   "comments_delete_error": "Kommentar konnte nicht gelöscht werden. Bitte erneut versuchen.",
   "comments_edit_error": "Bearbeitung konnte nicht gespeichert werden. Bitte erneut versuchen.",

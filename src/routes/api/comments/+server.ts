@@ -1,6 +1,12 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
+import {
+  addressKey,
+  DB_RATE_LIMITED,
+  enforceRateLimit,
+  tooManyRequests,
+} from '$lib/server/rateLimit';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,7 +71,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   return json({ comments });
 };
 
-export const POST: RequestHandler = async ({ request, locals, cookies }) => {
+export const POST: RequestHandler = async ({ request, locals, cookies, getClientAddress }) => {
   let body: unknown;
   try {
     body = await request.json();
@@ -98,6 +104,9 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
     throw error(401, 'Sign in required.');
   }
 
+  if (locals.user) enforceRateLimit('userComment', locals.user.id);
+  else enforceRateLimit('anonymousComment', addressKey(getClientAddress()));
+
   const supabase = createServerClient(cookies);
   const insertData: { illustration_id: string; content: string; user_id?: string } = {
     illustration_id: illustrationId,
@@ -113,6 +122,7 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
     .select('id, illustration_id, user_id, content, created_at, updated_at')
     .single();
 
+  if (err?.code === DB_RATE_LIMITED) tooManyRequests();
   if (err) {
     console.error('comment insert failed:', err);
     throw error(400, 'Could not post your comment.');

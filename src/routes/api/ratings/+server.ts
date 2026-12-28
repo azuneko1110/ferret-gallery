@@ -1,6 +1,12 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
+import {
+  addressKey,
+  DB_RATE_LIMITED,
+  enforceRateLimit,
+  tooManyRequests,
+} from '$lib/server/rateLimit';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -113,7 +119,7 @@ export const GET: RequestHandler = async ({ url, locals, cookies }) => {
  * a client-supplied user_id). For anonymous visitors, uses the provided
  * visitorId. Uses upsert logic to enforce one rating per entity per artwork.
  */
-export const POST: RequestHandler = async ({ request, locals, cookies }) => {
+export const POST: RequestHandler = async ({ request, locals, cookies, getClientAddress }) => {
   let body: unknown;
   try {
     body = await request.json();
@@ -133,6 +139,8 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
   if (typeof rawRating !== 'number' || !Number.isInteger(rawRating) || rawRating < 1 || rawRating > 5) {
     throw error(400, 'Rating must be an integer between 1 and 5.');
   }
+
+  enforceRateLimit('rating', locals.user?.id ?? addressKey(getClientAddress()));
 
   const supabase = createServerClient(cookies);
 
@@ -173,6 +181,7 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
       },
     );
 
+    if (rpcErr?.code === DB_RATE_LIMITED) tooManyRequests();
     if (rpcErr || saved === null || saved === undefined) {
       console.error('anonymous rating save failed:', rpcErr);
       throw error(400, 'Could not save your rating.');

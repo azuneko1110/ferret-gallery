@@ -205,6 +205,10 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (res.status === 429) {
+        ratingError = m.rate_limited();
+        return;
+      }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         ratingError = body?.message || m.rating_error();
@@ -263,6 +267,7 @@
   }
 
   async function postComment() {
+    if (isPosting) return;
     const trimmed = commentText.trim();
     postError = validate(trimmed);
     if (postError) return;
@@ -275,6 +280,10 @@
       });
       if (res.status === 401) {
         postError = m.comments_session_expired();
+        return;
+      }
+      if (res.status === 429) {
+        postError = m.rate_limited();
         return;
       }
       if (!res.ok) {
