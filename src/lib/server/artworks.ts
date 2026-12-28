@@ -1,41 +1,29 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const PAGE_SIZE = 1000;
-
 export type RatingAggregates = Record<string, { average: number; count: number }>;
 
-/** Average and count per rated illustration. Reads in pages: the API caps rows. */
+/** Page over summaries, never individual votes. Null indicates a failed read. */
 export async function loadRatingAggregates(
   supabase: SupabaseClient,
-  signal: AbortSignal
-): Promise<RatingAggregates> {
-  const totals: Record<string, { sum: number; count: number }> = {};
-
+  signal: AbortSignal,
+  ids?: string[]
+): Promise<RatingAggregates | null> {
+  const totals: RatingAggregates = {};
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
-      .from('ratings')
-      .select('illustration_id, rating')
-      .order('id')
+      .rpc('rating_summary', { p_ids: ids ?? null })
+      .order('illustration_id')
       .range(from, from + PAGE_SIZE - 1)
       .abortSignal(signal);
 
     if (error) {
-      // Non-critical: the gallery works without ratings.
       console.error('ratings load failed:', error);
-      return {};
+      return null;
     }
-    for (const row of data) {
-      const total = (totals[row.illustration_id] ??= { sum: 0, count: 0 });
-      total.sum += row.rating;
-      total.count += 1;
+    for (const { illustration_id, average, count } of data) {
+      totals[illustration_id] = { average, count };
     }
-    if (data.length < PAGE_SIZE) break;
+    if (data.length < PAGE_SIZE) return totals;
   }
-
-  return Object.fromEntries(
-    Object.entries(totals).map(([id, { sum, count }]) => [
-      id,
-      { average: Math.round((sum / count) * 10) / 10, count },
-    ])
-  );
 }
