@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { supabase } from '$lib/supabase/client';
   import { favorites } from '$lib/stores/favorites';
   import { gallerySearch } from '$lib/stores/search';
   import { onMount, tick } from 'svelte';
@@ -11,34 +10,22 @@
   import MasonryGrid from '$lib/components/MasonryGrid.svelte';
   import ArtworkView from '$lib/components/ArtworkView.svelte';
   import { thumbnailUrl } from '$lib/utils/imageUrl';
-  import type { ArtworkDetails } from '$lib/types/artwork';
+  import type { Artwork, ArtworkDetails } from '$lib/types/artwork';
 
   export let data;
-
-  interface Illustration {
-    id: string;
-    title: string;
-    image_url: string;
-    thumbnail_url: string | null;
-    preview_url: string | null;
-    description: string;
-    tags: string[];
-    created_at: string;
-  }
 
   type SortMode = 'newest' | 'top' | 'random';
 
   const QUICK_TAG_LIMIT = 12;
   const sortModes: SortMode[] = ['newest', 'top', 'random'];
 
-  let images: Illustration[] = [];
+  const { images, loadError } = data;
   let selectedTags: Set<string> = new Set();
   let sortMode: SortMode = 'newest';
   let shuffleOrder: Map<string, number> = new Map();
 
-  let isLoading = true;
-  let loadError = false;
-  let ratingAggregates: Record<string, { average: number; count: number }> = {};
+  // Kept locally so ratings given in the lightbox update the cards.
+  let ratingAggregates = data.ratingAggregates;
 
   let openPanel: 'tags' | 'sort' | null = null;
   let tagSearch = '';
@@ -46,44 +33,9 @@
 
   $: isLoggedIn = !!data?.user;
 
-  onMount(async () => {
-    if (isLoggedIn) {
-      await favorites.init();
-    }
-
-    const { data: dbData, error } = await supabase
-      .from('illustrations')
-      .select('id, title, image_url, thumbnail_url, preview_url, description, tags, created_at')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Gallery load failed:', error);
-      loadError = true;
-    } else {
-      images = dbData || [];
-      loadRatingAggregates();
-    }
-    isLoading = false;
+  onMount(() => {
+    if (isLoggedIn) favorites.init();
   });
-
-  async function loadRatingAggregates() {
-    if (images.length === 0) return;
-    const ids = images.map((img) => img.id).join(',');
-    try {
-      const res = await fetch(`/api/ratings?ids=${ids}`);
-      if (res.ok) {
-        const body = await res.json();
-        const aggregates = body?.aggregates ?? {};
-        const result: Record<string, { average: number; count: number }> = {};
-        for (const [id, agg] of Object.entries(aggregates)) {
-          result[id] = { average: (agg as { average: number }).average, count: (agg as { count: number }).count };
-        }
-        ratingAggregates = result;
-      }
-    } catch {
-      // non-critical — ratings just won't show
-    }
-  }
 
   // ---- Tags ---------------------------------------------------------------
 
@@ -171,14 +123,7 @@
 
   $: hasFilters = query !== '' || selectedTags.size > 0;
 
-  // ---- Masonry ------------------------------------------------------------
-
-  // Skeleton mirrors MasonryGrid's breakpoints.
-  $: columnCount = innerWidth >= 1280 ? 5 : innerWidth >= 1024 ? 4 : innerWidth >= 640 ? 3 : 2;
-
-  const skeletonRatios = ['3 / 4', '4 / 5', '2 / 3', '3 / 4', '1 / 1', '3 / 4', '4 / 5', '2 / 3'];
-
-  function cardTags(img: Illustration) {
+  function cardTags(img: Artwork) {
     return img.tags.filter((t) => !ubiquitousTags.has(t));
   }
 
@@ -300,7 +245,7 @@
     return r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   }
 
-  function openArtwork(image: Illustration) {
+  function openArtwork(image: Artwork) {
     loadDetails(image.id);
     rememberAspect(image.id);
     const href = `/artwork/${image.id}`;
@@ -375,7 +320,7 @@
       <h1 class="text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">{m.gallery_title()}</h1>
       <p class="mt-3 text-[15px] text-gray-500">
         {m.home_subtitle()}
-        {#if !isLoading && images.length > 0}
+        {#if images.length > 0}
           <span class="mx-1.5 text-gray-300">·</span>
           <span class="tabular-nums">{m.gallery_count({ count: images.length })}</span>
         {/if}
@@ -386,7 +331,7 @@
 </section>
 
 <!-- Sticky filter bar -->
-{#if !loadError && (isLoading || images.length > 0)}
+{#if !loadError && images.length > 0}
   <div class="sticky top-[68px] z-40 sm:top-[72px]">
     <!-- Background lives on its own layer: a backdrop-filter on the bar itself
          would trap the mobile tag sheet (position: fixed) inside it. -->
@@ -405,23 +350,17 @@
         >
           {m.gallery_tag_all()}
         </button>
-        {#if isLoading}
-          {#each Array(7) as _, i (i)}
-            <span class="h-8 shrink-0 animate-pulse rounded-full bg-gray-200/70" style="width: {48 + ((i * 23) % 40)}px"></span>
-          {/each}
-        {:else}
-          {#each quickTags as tag (tag)}
-            <button
-              type="button"
-              on:click={() => toggleTag(tag)}
-              class="chip {selectedTags.has(tag) ? 'chip-active' : ''}"
-              aria-pressed={selectedTags.has(tag)}
-            >
-              {tag}
-            </button>
-          {/each}
-          <span class="w-6 shrink-0" aria-hidden="true"></span>
-        {/if}
+        {#each quickTags as tag (tag)}
+          <button
+            type="button"
+            on:click={() => toggleTag(tag)}
+            class="chip {selectedTags.has(tag) ? 'chip-active' : ''}"
+            aria-pressed={selectedTags.has(tag)}
+          >
+            {tag}
+          </button>
+        {/each}
+        <span class="w-6 shrink-0" aria-hidden="true"></span>
       </div>
 
       <!-- All tags -->
@@ -432,7 +371,6 @@
           class="chip gap-1.5 border border-gray-200 bg-white {openPanel === 'tags' ? 'border-gray-300' : ''}"
           aria-haspopup="dialog"
           aria-expanded={openPanel === 'tags'}
-          disabled={isLoading}
         >
           <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
             <path stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8" />
@@ -528,7 +466,6 @@
           aria-haspopup="menu"
           aria-expanded={openPanel === 'sort'}
           aria-label={m.gallery_sort()}
-          disabled={isLoading}
         >
           <svg class="h-4 w-4 sm:hidden" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
@@ -565,7 +502,7 @@
 
 <!-- Content -->
 <section class="mx-auto max-w-7xl px-4 pb-16 pt-2 sm:px-6 lg:px-8">
-  {#if hasFilters && !isLoading}
+  {#if hasFilters}
     <div class="mb-4 flex items-center gap-2 text-sm text-gray-500">
       <span class="tabular-nums">{m.gallery_results({ count: sortedImages.length })}</span>
       <span class="text-gray-300">·</span>
@@ -575,20 +512,7 @@
     </div>
   {/if}
 
-  {#if isLoading}
-    <div class="flex gap-3 sm:gap-4" aria-busy="true" aria-label={m.gallery_loading()}>
-      {#each Array(columnCount) as _, c (c)}
-        <div class="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
-          {#each Array(3) as _, r (r)}
-            <div
-              class="animate-pulse rounded-2xl bg-gray-200/70"
-              style="aspect-ratio: {skeletonRatios[(c * 3 + r) % skeletonRatios.length]}; animation-delay: {(c + r) * 80}ms"
-            ></div>
-          {/each}
-        </div>
-      {/each}
-    </div>
-  {:else if loadError}
+  {#if loadError}
     <div class="flex flex-col items-center py-24 text-center">
       <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500">
         <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">

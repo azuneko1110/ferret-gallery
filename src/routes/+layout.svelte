@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '@fontsource-variable/geist';
   import '../app.css';
   import { onMount, tick } from 'svelte';
   import { page } from '$app/stores';
@@ -8,7 +9,7 @@
   import { theme } from '$lib/stores/theme';
   import { gallerySearch } from '$lib/stores/search';
 
-  import ferretLogo from '../assets/ferret_logo.png';
+  import ferretLogo from '../assets/ferret_logo.webp';
   import NotificationBell from '$lib/components/NotificationBell.svelte';
 
   export let data;

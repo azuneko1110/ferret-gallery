@@ -25,6 +25,8 @@ function createFavoritesStore() {
         console.error('Could not load favourites:', err);
       }
     },
+    /** Replaces the list with ids already loaded by a page. */
+    seed: (ids: string[]) => set(ids),
     reset: () => set([]),
     /** Resolves to false when the server refused and the change was rolled back. */
     toggle: async (id: string): Promise<boolean> => {

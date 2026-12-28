@@ -1,5 +1,11 @@
+<script lang="ts" context="module">
+  // Aspect ratios of images seen this visit. Cards reserve the right height when
+  // the grid is shown again, so the browser can restore the scroll position.
+  const knownAspects = new Map<string, number>();
+</script>
+
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onMount } from 'svelte';
   import * as m from '$lib/paraglide/messages';
   import { thumbnailUrl } from '$lib/utils/imageUrl';
 
@@ -34,6 +40,26 @@
   let failed = false;
   let popping = false;
 
+  let img: HTMLImageElement | undefined;
+
+  function handleLoad() {
+    if (img?.naturalWidth) knownAspects.set(illustration.id, img.naturalWidth / img.naturalHeight);
+    loaded = true;
+  }
+
+  function handleError() {
+    if (thumbSrc !== illustration.image_url) thumbSrc = illustration.image_url;
+    else failed = true;
+  }
+
+  // Server-rendered images can finish before hydration, when nothing was
+  // listening for their events yet. (Lazy ones may just not have started.)
+  onMount(() => {
+    if (!img?.complete) return;
+    if (img.naturalWidth) handleLoad();
+    else if (priority) handleError();
+  });
+
   function handleClick(e: MouseEvent) {
     // Let modifier / middle clicks open the artwork page in a new tab.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -59,7 +85,7 @@
     {href}
     on:click={handleClick}
     class="relative block overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-inset ring-gray-900/5 transition-shadow duration-300 ease-out hover:shadow-float"
-    style={loaded ? '' : 'aspect-ratio: 3 / 4;'}
+    style={loaded ? '' : `aspect-ratio: ${knownAspects.get(illustration.id) ?? '3 / 4'};`}
     aria-label={illustration.title}
   >
     {#if !loaded && !failed}
@@ -75,16 +101,14 @@
       </div>
     {:else}
       <img
+        bind:this={img}
         src={thumbSrc}
         alt={illustration.title}
         loading={priority ? 'eager' : 'lazy'}
         fetchpriority={priority ? 'high' : 'auto'}
         decoding="async"
-        on:load={() => (loaded = true)}
-        on:error={() => {
-          if (thumbSrc !== illustration.image_url) thumbSrc = illustration.image_url;
-          else failed = true;
-        }}
+        on:load={handleLoad}
+        on:error={handleError}
         class="block h-auto w-full scale-[1.015] transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.04] {loaded
           ? 'opacity-100'
           : 'opacity-0'}"
