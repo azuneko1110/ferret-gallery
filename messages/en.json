@@ -1,4 +1,5 @@
 {
+  "artwork_details_error": "Could not load artwork details.",
   "nav_home": "Home",
   "nav_gallery": "Gallery",
   "nav_favorites": "Favorites",

@@ -17,3 +17,21 @@ export function getVisitorId(): string {
   }
   return id;
 }
+
+/** Only returning voters need a lookup. Storage may be disabled. */
+export async function readVisitorRating(
+  artworkId: string,
+  signal: AbortSignal
+): Promise<number | null> {
+  try {
+    const visitorId = localStorage.getItem(STORAGE_KEY);
+    if (!visitorId) return null;
+    const query = new URLSearchParams({ ids: artworkId, visitorId });
+    const response = await fetch('/api/ratings?' + query, { signal, cache: 'no-store' });
+    if (!response.ok) return null;
+    const { userRating } = await response.json();
+    return Number.isInteger(userRating) && userRating >= 1 && userRating <= 5 ? userRating : null;
+  } catch {
+    return null;
+  }
+}
