@@ -2,6 +2,7 @@ import { createClient, type Session, type User } from '@supabase/supabase-js';
 import type { Cookies } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { createServerClient } from '$lib/supabase/server';
+import { withinLimit } from '$lib/server/timeLimit';
 
 export const ACCESS_COOKIE = 'sb-access-token';
 export const REFRESH_COOKIE = 'sb-refresh-token';
@@ -48,7 +49,7 @@ function refresh(token: string): Promise<RefreshResult> {
     const supabase = createClient(
       import.meta.env.VITE_SUPABASE_URL,
       import.meta.env.VITE_SUPABASE_ANON_KEY,
-      { auth: { persistSession: false, autoRefreshToken: false } },
+      { auth: { persistSession: false, autoRefreshToken: false } }
     );
     const { data, error } = await supabase.auth.refreshSession({ refresh_token: token });
     if (error) console.error('Session refresh failed:', error.message);
@@ -68,18 +69,26 @@ function refresh(token: string): Promise<RefreshResult> {
  * Returns the signed-in user, renewing the session when the access token is
  * missing or no longer accepted. Cookies are only cleared when Supabase rejects
  * the session, not when it is temporarily unreachable.
+ *
+ * supabase-js retries a failed refresh for up to 30 seconds, so the wait is
+ * limited here. A refresh is not aborted, because its token may already have been
+ * used up; if it succeeds late, the next request picks up the result.
  */
 export async function getSessionUser(cookies: Cookies): Promise<User | null> {
   const accessToken = cookies.get(ACCESS_COOKIE);
   if (accessToken) {
-    const { data, error } = await createServerClient(cookies).auth.getUser(accessToken);
+    const result = await withinLimit(createServerClient(cookies).auth.getUser(accessToken));
+    if (!result) return null;
+    const { data, error } = result;
     if (data.user && !error) return data.user;
     if (!isRejected(error?.status)) return null;
   }
 
   const refreshToken = cookies.get(REFRESH_COOKIE);
   if (refreshToken) {
-    const { session, rejected } = await refresh(refreshToken);
+    const result = await withinLimit(refresh(refreshToken));
+    if (!result) return null;
+    const { session, rejected } = result;
     if (session) {
       setSessionCookies(cookies, session);
       return session.user;

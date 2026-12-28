@@ -5,7 +5,10 @@ const PAGE_SIZE = 1000;
 export type RatingAggregates = Record<string, { average: number; count: number }>;
 
 /** Average and count per rated illustration. Reads in pages: the API caps rows. */
-export async function loadRatingAggregates(supabase: SupabaseClient): Promise<RatingAggregates> {
+export async function loadRatingAggregates(
+  supabase: SupabaseClient,
+  signal: AbortSignal
+): Promise<RatingAggregates> {
   const totals: Record<string, { sum: number; count: number }> = {};
 
   for (let from = 0; ; from += PAGE_SIZE) {
@@ -13,7 +16,8 @@ export async function loadRatingAggregates(supabase: SupabaseClient): Promise<Ra
       .from('ratings')
       .select('illustration_id, rating')
       .order('id')
-      .range(from, from + PAGE_SIZE - 1);
+      .range(from, from + PAGE_SIZE - 1)
+      .abortSignal(signal);
 
     if (error) {
       // Non-critical: the gallery works without ratings.
@@ -32,6 +36,6 @@ export async function loadRatingAggregates(supabase: SupabaseClient): Promise<Ra
     Object.entries(totals).map(([id, { sum, count }]) => [
       id,
       { average: Math.round((sum / count) * 10) / 10, count },
-    ]),
+    ])
   );
 }
