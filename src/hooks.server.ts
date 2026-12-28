@@ -5,6 +5,9 @@ import { createServerClient } from '$lib/supabase/server';
 import type { Handle } from '@sveltejs/kit';
 
 export const handle: Handle = async ({ event, resolve }) => {
+  // Public WebP responses neither use sessions nor set locale cookies.
+  if (event.route.id === '/media/[id]/[variant]') return resolve(event);
+
   let userInfo = null;
   let role: 'user' | 'admin' | null = null;
 

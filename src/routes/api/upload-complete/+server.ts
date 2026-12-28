@@ -106,7 +106,7 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
 
   // Supabase image transforms are not enabled for this project, so resized
   // WebP variants are generated here. A failure is not fatal: the row is saved
-  // without them, the UI falls back to the original, and
+  // without them, the server can resize on demand, and
   // scripts/backfill-thumbnails.ts can fill them in later.
   let thumbnailUrl: string | null = null;
   let previewUrl: string | null = null;

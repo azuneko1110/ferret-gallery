@@ -1,20 +1,28 @@
 // Serve the real adapter-node build against a loopback-only Supabase fixture.
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import sharp from 'sharp';
+const storage = 'http://127.0.0.1:4181/storage/v1/object/public/illustrations/uploads/';
+const webp = await sharp('static/ferret_logo.png').resize(160).webp().toBuffer();
 
 const works = Array.from({ length: 45 }, (_, i) => ({
   id: '00000000-0000-4000-8000-' + String(i + 1).padStart(12, '0'),
   title: i === 44 ? 'Snowfall' : 'Study ' + (i + 1),
   tags: [i === 44 ? 'winter' : 'summer'],
   created_at: new Date(Date.UTC(2026, 1, 1) - i * 1000).toISOString(),
-  image_url: '/ferret_logo.png',
-  preview_url: null,
-  thumbnail_url: null,
+  image_url: storage + i + '.png',
+  preview_url: storage + i + '.preview.webp',
+  thumbnail_url: storage + i + '.thumb.webp',
   description: null,
 }));
 const votes = new Map();
 const fixture = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname.endsWith('.webp')) {
+    res.writeHead(200, { 'Content-Type': 'image/webp' });
+    res.end(webp);
+    return;
+  }
   let raw = '';
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
@@ -24,6 +32,8 @@ const fixture = createServer(async (req, res) => {
   };
   const key = body.p_illustration_id + ':' + body.p_visitor_id;
   switch (url.pathname) {
+    case '/rest/v1/illustrations':
+      return reply(works.filter((w) => 'eq.' + w.id === url.searchParams.get('id')));
     case '/rest/v1/rpc/gallery_page': {
       const rows = works.filter(
         (w) =>

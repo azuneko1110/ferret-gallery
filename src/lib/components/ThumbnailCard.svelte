@@ -33,7 +33,7 @@
     cardClick: { illustration: Illustration };
   }>();
 
-  // Stored 400px WebP; falls back to the original if it is missing or fails.
+  // Both the thumbnail and its preview fallback are served by the site.
   let thumbSrc = thumbnailUrl(illustration);
 
   let loaded = false;

@@ -1,3 +1,4 @@
+import { publicArtwork } from '$lib/server/media';
 import { createServerClient } from '$lib/supabase/server';
 import { loadRatingAggregates } from './artworks';
 import { limitedRead } from './timeLimit';
@@ -51,5 +52,10 @@ export async function galleryPage(cookies: Cookies, params?: URLSearchParams) {
   });
   if (!partial) return null;
   const { images, total, tagCounts } = partial;
-  return { images, total, tagCounts: tagCounts ?? {}, ratingAggregates: ratingAggregates ?? {} };
+  return {
+    images: images.map(publicArtwork),
+    total,
+    tagCounts: tagCounts ?? {},
+    ratingAggregates: ratingAggregates ?? {},
+  };
 }

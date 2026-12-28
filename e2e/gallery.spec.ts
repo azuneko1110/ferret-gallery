@@ -64,3 +64,33 @@ test('a failed page keeps the first cards and can be retried', async ({ page }) 
   await retry.click();
   await expect(cards).toHaveCount(45);
 });
+
+test('gallery and sharing use the site cache without exposing Storage URLs', async ({
+  page,
+  request,
+}) => {
+  const direct: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/storage/v1/')) direct.push(r.url());
+  });
+  const response = await page.goto('/gallery');
+  expect(await response!.text()).not.toContain('/storage/v1/');
+  const card = page.locator('article[data-artwork-id] img').first();
+  await expect(card).toHaveAttribute('src', /^\/media\/.+\/thumb\.webp$/);
+  await expect
+    .poll(() => card.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  const path = await card.getAttribute('src');
+  const warm = await request.get(path! + '?cachebuster=1');
+  expect(warm.headers()['x-image-cache']).toBe('HIT');
+  expect(warm.headers()['set-cookie']).toBeUndefined();
+  expect(warm.headers()['content-type']).toBe('image/webp');
+  const detail = await page.goto('/artwork/00000000-0000-4000-8000-000000000001');
+  expect(await detail!.text()).not.toContain('/storage/v1/');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /^http:\/\/127.0.0.1:4180\/media\/.+\/preview\.webp$/
+  );
+  await expect(page.locator('img.artwork-hero')).toHaveAttribute('src', /preview\.webp$/);
+  expect(direct).toEqual([]);
+});

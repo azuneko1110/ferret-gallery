@@ -4,7 +4,7 @@
  * Supabase image transformations (/storage/v1/render/image) are not enabled for
  * this project and return 403, so resized WebP variants are generated at upload
  * time (see src/lib/server/imageVariants.ts) and stored as thumbnail_url /
- * preview_url. When a variant is missing, the original image is used instead.
+ * preview_url. The server maps these to same-origin cached WebP paths before rendering.
  */
 
 export interface ImageSources {
