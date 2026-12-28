@@ -15,6 +15,10 @@ services:
     environment:
       # Public URL of the site; SvelteKit uses it for the form-action CSRF check.
       ORIGIN: ${ORIGIN:?Set ORIGIN in deploy/.env, e.g. https://www.ferretgallery.app}
+      # Caddy sets X-Forwarded-For. Without this every visitor appears to have
+      # Caddy's address and they would all share one rate limit.
+      ADDRESS_HEADER: X-Forwarded-For
+      XFF_DEPTH: "1"
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
     networks:
       proxy:

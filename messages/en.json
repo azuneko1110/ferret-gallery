@@ -104,6 +104,7 @@
   "comments_too_long": "Comment must be 2000 characters or fewer.",
   "comments_post_error": "Could not post your comment. Please try again.",
   "comments_session_expired": "Your session has expired. Please log in again to comment.",
+  "rate_limited": "Too many requests. Please try again later.",
   "comments_delete_confirm": "Delete this comment?",
   "comments_delete_error": "Could not delete this comment. Please try again.",
   "comments_edit_error": "Could not save your edit. Please try again.",
