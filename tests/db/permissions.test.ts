@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ADMIN, ALICE, ART, BOB, DENIED, TestDatabase } from './database';
+import { ADMIN, ALICE, ART, BOB, DENIED, OTHER_ART, TestDatabase } from './database';
 
 let db: TestDatabase;
 beforeAll(async () => {
@@ -221,5 +221,46 @@ describe('notifications', () => {
         [ADMIN, ART]
       )
     ).rejects.toMatchObject(DENIED);
+  });
+});
+
+describe('artwork details and rating summaries', () => {
+  it('counts all 1100 votes before API pagination for visitors and members', async () => {
+    // Historic votes fall outside the current write limit.
+    await db.asOwner(
+      `INSERT INTO ratings(illustration_id,anonymous_visitor_id,rating,created_at)
+ SELECT $1,gen_random_uuid(),CASE WHEN n<=1000 THEN 1 ELSE 5 END, now()-interval '1 day'
+ FROM generate_series(1,1100) n`,
+      [ART]
+    );
+    const summary = 'SELECT * FROM rating_summary(ARRAY[$1]::uuid[])';
+    expect(await db.asAnon(summary, [ART])).toEqual([
+      { illustration_id: ART, count: 1100, average: '1.4' },
+    ]);
+    expect(await db.as(ALICE, summary, [OTHER_ART])).toEqual([]);
+    const [row] = await db.as(ALICE, 'SELECT artwork_details($1) AS details', [ART]);
+    expect(row.details).toMatchObject({ ratingCount: 1100, ratingAverage: 1.4 });
+  });
+  it('returns public authors, stable neighbours and zero totals without exposing storage paths', async () => {
+    await addComment(ALICE);
+    await addComment(null);
+    const [row] = await db.asAnon('SELECT artwork_details($1) AS details', [ART]);
+    expect(row.details).toMatchObject({
+      artwork: { id: ART },
+      prevId: null,
+      nextId: OTHER_ART,
+      favoriteCount: 0,
+      ratingAverage: 0,
+      ratingCount: 0,
+      comments: expect.arrayContaining(
+        [{ author_username: 'alice' }, { author_username: 'Anonymous' }].map((c) =>
+          expect.objectContaining(c)
+        )
+      ),
+    });
+    expect(row.details).not.toHaveProperty('artwork.storage_path');
+    expect(await db.asAnon('SELECT artwork_details($1) AS details', [BOB])).toEqual([
+      { details: null },
+    ]);
   });
 });

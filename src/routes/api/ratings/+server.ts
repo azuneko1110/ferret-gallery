@@ -1,3 +1,5 @@
+import { loadRatingAggregates } from '$lib/server/artworks';
+import { limitedRead } from '$lib/server/timeLimit';
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
@@ -8,8 +10,7 @@ import {
   tooManyRequests,
 } from '$lib/server/rateLimit';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface RatingAggregate {
   illustration_id: string;
@@ -46,39 +47,14 @@ export const GET: RequestHandler = async ({ url, locals, cookies }) => {
 
   const supabase = createServerClient(cookies);
 
-  // Fetch all ratings for the requested illustrations
-  const { data: ratingRows, error: fetchErr } = await supabase
-    .from('ratings')
-    .select('illustration_id, rating')
-    .in('illustration_id', ids);
-
-  if (fetchErr) {
-    console.error('ratings fetch failed:', fetchErr);
-    return json({ aggregates: {}, userRating: null });
-  }
-
-  // Compute aggregates in-memory (group by illustration_id)
+  const summaries = await limitedRead((signal) => loadRatingAggregates(supabase, signal, ids));
+  if (!summaries) throw error(503, 'Ratings temporarily unavailable.');
   const aggregates: Record<string, RatingAggregate> = {};
   for (const id of ids) {
-    aggregates[id] = { illustration_id: id, average: 0, count: 0 };
-  }
-
-  for (const row of ratingRows ?? []) {
-    const agg = aggregates[row.illustration_id];
-    if (!agg) continue;
-    if (agg.count === 0) {
-      agg.average = row.rating;
-    } else {
-      agg.average = (agg.average * agg.count + row.rating) / (agg.count + 1);
-    }
-    agg.count += 1;
-  }
-
-  // Round averages to 1 decimal place
-  for (const id of ids) {
-    if (aggregates[id].count > 0) {
-      aggregates[id].average = Math.round(aggregates[id].average * 10) / 10;
-    }
+    aggregates[id] = {
+      illustration_id: id,
+      ...(summaries[id.toLowerCase()] ?? { average: 0, count: 0 }),
+    };
   }
 
   // Determine the current visitor's rating.
@@ -92,18 +68,26 @@ export const GET: RequestHandler = async ({ url, locals, cookies }) => {
     if (locals.user) {
       // Rating authorship is not readable through the data API, so the caller's
       // own rating is looked up by a server-side function keyed on their session.
-      const { data: ownRating } = await supabase.rpc('get_user_rating', {
-        p_illustration_id: illustrationId,
-      });
-      userRating = (ownRating as number | null) ?? null;
+      const ownRating = await limitedRead((signal) =>
+        supabase
+          .rpc('get_user_rating', {
+            p_illustration_id: illustrationId,
+          })
+          .abortSignal(signal)
+      );
+      userRating = (ownRating?.data as number | null) ?? null;
     } else if (visitorId && UUID_RE.test(visitorId)) {
       // The anonymous visitor identifier is not readable through the data API,
       // so this lookup goes through a server-side function instead.
-      const { data: anonRating } = await supabase.rpc('get_anonymous_rating', {
-        p_illustration_id: illustrationId,
-        p_visitor_id: visitorId,
-      });
-      userRating = (anonRating as number | null) ?? null;
+      const anonRating = await limitedRead((signal) =>
+        supabase
+          .rpc('get_anonymous_rating', {
+            p_illustration_id: illustrationId,
+            p_visitor_id: visitorId,
+          })
+          .abortSignal(signal)
+      );
+      userRating = (anonRating?.data as number | null) ?? null;
     }
   }
 
@@ -136,7 +120,12 @@ export const POST: RequestHandler = async ({ request, locals, cookies, getClient
   }
 
   // Validate rating is an integer between 1 and 5
-  if (typeof rawRating !== 'number' || !Number.isInteger(rawRating) || rawRating < 1 || rawRating > 5) {
+  if (
+    typeof rawRating !== 'number' ||
+    !Number.isInteger(rawRating) ||
+    rawRating < 1 ||
+    rawRating > 5
+  ) {
     throw error(400, 'Rating must be an integer between 1 and 5.');
   }
 
@@ -150,13 +139,10 @@ export const POST: RequestHandler = async ({ request, locals, cookies, getClient
     // The rating is saved by a server-side function that derives the owner from
     // the session and claims the row atomically, so no client-supplied user id is
     // involved and two concurrent saves cannot create duplicate rows.
-    const { data: saved, error: saveErr } = await supabase.rpc(
-      'rate_illustration_as_user',
-      {
-        p_illustration_id: illustrationId,
-        p_rating: rawRating,
-      },
-    );
+    const { data: saved, error: saveErr } = await supabase.rpc('rate_illustration_as_user', {
+      p_illustration_id: illustrationId,
+      p_rating: rawRating,
+    });
 
     if (saveErr || saved === null || saved === undefined) {
       console.error('rating save failed:', saveErr);
@@ -172,14 +158,11 @@ export const POST: RequestHandler = async ({ request, locals, cookies, getClient
     // Anonymous visitors have no write access to the ratings table. All anonymous
     // writes go through this function, which can only ever touch the single row
     // belonging to the supplied visitor identifier and does so atomically.
-    const { data: saved, error: rpcErr } = await supabase.rpc(
-      'rate_illustration_anonymously',
-      {
-        p_illustration_id: illustrationId,
-        p_visitor_id: visitorId,
-        p_rating: rawRating,
-      },
-    );
+    const { data: saved, error: rpcErr } = await supabase.rpc('rate_illustration_anonymously', {
+      p_illustration_id: illustrationId,
+      p_visitor_id: visitorId,
+      p_rating: rawRating,
+    });
 
     if (rpcErr?.code === DB_RATE_LIMITED) tooManyRequests();
     if (rpcErr || saved === null || saved === undefined) {
@@ -190,25 +173,10 @@ export const POST: RequestHandler = async ({ request, locals, cookies, getClient
     ratingValue = saved as number;
   }
 
-  // Fetch updated aggregate for this illustration
-  const { data: allRatings } = await supabase
-    .from('ratings')
-    .select('rating')
-    .eq('illustration_id', illustrationId);
-
-  const allValues = (allRatings ?? []).map((r: { rating: number }) => r.rating);
-  const newCount = allValues.length;
-  const newAverage =
-    newCount > 0
-      ? Math.round((allValues.reduce((a: number, b: number) => a + b, 0) / newCount) * 10) / 10
-      : 0;
-
-  return json({
-    rating: ratingValue,
-    aggregate: {
-      illustration_id: illustrationId,
-      average: newAverage,
-      count: newCount,
-    },
-  });
+  const summaries = await limitedRead((signal) =>
+    loadRatingAggregates(supabase, signal, [illustrationId])
+  );
+  const summary = summaries?.[illustrationId.toLowerCase()];
+  if (!summary) throw error(503, 'Rating saved. Refresh to load the new average.');
+  return json({ rating: ratingValue, aggregate: { illustration_id: illustrationId, ...summary } });
 };

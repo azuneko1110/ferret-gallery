@@ -22,3 +22,9 @@ export async function withinLimit<T>(
     clearTimeout(timer);
   }
 }
+
+/** Give related reads one deadline and abort their network requests together. */
+export function limitedRead<T>(read: (signal: AbortSignal) => PromiseLike<T>) {
+  const controller = new AbortController();
+  return withinLimit(read(controller.signal), () => controller.abort());
+}

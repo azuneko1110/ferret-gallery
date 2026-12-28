@@ -5,7 +5,7 @@ import { fakeCookies, jsonResponse } from './fakes';
 type State = 'up' | 'refused' | 'hanging';
 
 const ARTWORK = { id: 'art-1', title: 'First' };
-const RATINGS = [4, 5].map((rating) => ({ illustration_id: ARTWORK.id, rating }));
+const RATINGS = [{ illustration_id: ARTWORK.id, average: 4.5, count: 2 }];
 
 let state: { illustrations: State; ratings: State };
 let hanging: Set<string>;
@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    const table = url.pathname.split('/').pop() as keyof typeof state;
+    const table = url.pathname.endsWith('/rpc/rating_summary') ? 'ratings' : 'illustrations';
     if (state[table] === 'refused') throw new TypeError('fetch failed');
     if (state[table] === 'hanging') {
       hanging.add(table);
