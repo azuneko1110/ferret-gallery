@@ -11,6 +11,8 @@ const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
 const EXPIRY_MARGIN = 60;
 /** How long a refresh result is shared with requests still sending the old cookie. */
 const REUSE_MS = 10_000;
+/** How long a page waits for Supabase Auth before it renders as signed out. */
+const MAX_WAIT_MS = 4_000;
 
 const cookieOptions = { path: '/', sameSite: 'lax', httpOnly: true, secure: !dev } as const;
 
@@ -34,6 +36,19 @@ function isRejected(status: number | undefined) {
   return status !== undefined && status >= 400 && status < 500 && status !== 429;
 }
 
+/** Resolves to null when `work` takes too long. The work itself carries on. */
+async function withinLimit<T>(work: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), MAX_WAIT_MS);
+  });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 type RefreshResult = { session: Session | null; rejected: boolean };
 
 // Refresh tokens are single-use, and a page often sends several requests at
@@ -48,7 +63,7 @@ function refresh(token: string): Promise<RefreshResult> {
     const supabase = createClient(
       import.meta.env.VITE_SUPABASE_URL,
       import.meta.env.VITE_SUPABASE_ANON_KEY,
-      { auth: { persistSession: false, autoRefreshToken: false } },
+      { auth: { persistSession: false, autoRefreshToken: false } }
     );
     const { data, error } = await supabase.auth.refreshSession({ refresh_token: token });
     if (error) console.error('Session refresh failed:', error.message);
@@ -68,18 +83,26 @@ function refresh(token: string): Promise<RefreshResult> {
  * Returns the signed-in user, renewing the session when the access token is
  * missing or no longer accepted. Cookies are only cleared when Supabase rejects
  * the session, not when it is temporarily unreachable.
+ *
+ * supabase-js retries a failed refresh for up to 30 seconds, so the wait is
+ * limited here. A refresh is not aborted, because its token may already have been
+ * used up; if it succeeds late, the next request picks up the result.
  */
 export async function getSessionUser(cookies: Cookies): Promise<User | null> {
   const accessToken = cookies.get(ACCESS_COOKIE);
   if (accessToken) {
-    const { data, error } = await createServerClient(cookies).auth.getUser(accessToken);
+    const result = await withinLimit(createServerClient(cookies).auth.getUser(accessToken));
+    if (!result) return null;
+    const { data, error } = result;
     if (data.user && !error) return data.user;
     if (!isRejected(error?.status)) return null;
   }
 
   const refreshToken = cookies.get(REFRESH_COOKIE);
   if (refreshToken) {
-    const { session, rejected } = await refresh(refreshToken);
+    const result = await withinLimit(refresh(refreshToken));
+    if (!result) return null;
+    const { session, rejected } = result;
     if (session) {
       setSessionCookies(cookies, session);
       return session.user;

@@ -7,8 +7,10 @@ const USER = { id: 'user-1', email: 'alice@ferretgallery.local', aud: 'authentic
 /** What the fake Supabase Auth server accepts. */
 let validAccess: string;
 let validRefresh: string;
-let outage: 'none' | '503' | 'network';
+let outage: 'none' | '503' | 'network' | 'hanging';
 let refreshCalls: number;
+/** Lets a request that hangs go through. */
+let recover: () => void;
 
 beforeEach(() => {
   // Unique per test: refresh results are shared for a while by token.
@@ -21,6 +23,7 @@ beforeEach(() => {
 
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
+    if (outage === 'hanging') await new Promise<void>((resolve) => (recover = resolve));
     if (outage === 'network') throw new TypeError('fetch failed');
     if (outage === '503') return jsonResponse({ msg: 'unavailable' }, 503);
 
@@ -91,18 +94,33 @@ it('clears the cookies when the session was revoked', async () => {
   expect(jar.size).toBe(0);
 });
 
-it.each(['503', 'network'] as const)(
-  'keeps the cookies when Supabase is unreachable (%s)',
+it.each(['503', 'network', 'hanging'] as const)(
+  'gives up within 5 seconds but keeps the cookies when Supabase is unreachable (%s)',
   async (kind) => {
     outage = kind;
-    // supabase-js keeps retrying a failed refresh for up to 30 seconds.
     vi.useFakeTimers();
     for (const access of [{}, { [ACCESS_COOKIE]: validAccess }]) {
       const { cookies, jar } = fakeCookies({ ...access, [REFRESH_COOKIE]: validRefresh });
-      const user = getSessionUser(cookies);
-      await vi.advanceTimersByTimeAsync(31_000);
-      expect(await user).toBeNull();
+      const settled = vi.fn();
+      void getSessionUser(cookies).then(settled);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(settled).toHaveBeenCalledExactlyOnceWith(null);
       expect(jar.get(REFRESH_COOKIE)).toBe(validRefresh);
     }
   }
 );
+
+it('uses a refresh that finishes after the page stopped waiting', async () => {
+  outage = 'hanging';
+  vi.useFakeTimers();
+  const token = validRefresh;
+  const first = getSessionUser(fakeCookies({ [REFRESH_COOKIE]: token }).cookies);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(await first).toBeNull();
+
+  recover();
+  const { cookies, jar } = fakeCookies({ [REFRESH_COOKIE]: token });
+  expect(await getSessionUser(cookies)).toMatchObject({ id: USER.id });
+  expect(jar.get(REFRESH_COOKIE)).toBe('renewed-refresh');
+  expect(refreshCalls).toBe(1);
+});
