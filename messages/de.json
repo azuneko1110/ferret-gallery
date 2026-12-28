@@ -1,4 +1,5 @@
 {
+  "gallery_load_more": "Mehr laden",
   "artwork_details_error": "Werkdetails konnten nicht geladen werden.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "nav_home": "Startseite",
