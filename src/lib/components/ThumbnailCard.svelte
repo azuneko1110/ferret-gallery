@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { createEventDispatcher, onMount } from 'svelte';
   import * as m from '$lib/paraglide/messages';
   import { thumbnailUrl } from '$lib/utils/imageUrl';
@@ -34,7 +35,6 @@
 
   // Stored 400px WebP; falls back to the original if it is missing or fails.
   let thumbSrc = thumbnailUrl(illustration);
-  const href = `/artwork/${illustration.id}`;
 
   let loaded = false;
   let failed = false;
@@ -80,9 +80,12 @@
   $: visibleTags = tags.slice(0, 2);
 </script>
 
-<article data-artwork-id={illustration.id} class="group relative transition-transform duration-300 ease-out hover:-translate-y-0.5">
+<article
+  data-artwork-id={illustration.id}
+  class="group relative transition-transform duration-300 ease-out hover:-translate-y-0.5"
+>
   <a
-    {href}
+    href={resolve('/artwork/[id]', { id: illustration.id })}
     on:click={handleClick}
     class="relative block overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-inset ring-gray-900/5 transition-shadow duration-300 ease-out hover:shadow-float"
     style={loaded ? '' : `aspect-ratio: ${knownAspects.get(illustration.id) ?? '3 / 4'};`}
@@ -94,7 +97,13 @@
 
     {#if failed}
       <div class="absolute inset-0 flex items-center justify-center text-gray-400">
-        <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <svg
+          class="h-8 w-8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          viewBox="0 0 24 24"
+        >
           <rect x="3" y="4" width="18" height="16" rx="2" />
           <path stroke-linecap="round" d="M3 16l5-5 4 4 3-3 6 6M15 9h.01" />
         </svg>
@@ -124,12 +133,14 @@
         {#if ratingCount > 0}
           <span class="inline-flex items-center gap-0.5">
             <svg class="h-3 w-3 fill-current text-amber-300" viewBox="0 0 20 20">
-              <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" />
+              <path
+                d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z"
+              />
             </svg>
             {ratingAverage.toFixed(1)}
           </span>
         {/if}
-        {#each visibleTags as tag}
+        {#each visibleTags as tag, i (i)}
           <span class="truncate">#{tag}</span>
         {/each}
       </div>
@@ -165,12 +176,18 @@
     </button>
   {:else}
     <a
-      href="/login"
+      href={resolve('/login')}
       class="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-black/25 text-[#fff] backdrop-blur-md transition-all duration-200 hover:bg-black/40 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
       title={m.gallery_login_to_favorite()}
       aria-label={m.gallery_login_to_favorite()}
     >
-      <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 20 20">
+      <svg
+        class="h-[18px] w-[18px]"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        viewBox="0 0 20 20"
+      >
         <path
           stroke-linecap="round"
           stroke-linejoin="round"

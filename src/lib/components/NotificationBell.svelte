@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { onMount, onDestroy } from 'svelte';
   import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
+  import type { ArtworkNotification } from '$lib/types/notification';
   import * as m from '$lib/paraglide/messages';
 
   export let isAdmin = false;
@@ -9,7 +11,7 @@
 
   let unreadCount = initialUnreadCount;
   let dropdownOpen = false;
-  let notifications: any[] = [];
+  let notifications: ArtworkNotification[] = [];
   let isLoading = false;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -95,10 +97,10 @@
     }
   }
 
-  async function clickNotification(n: any) {
+  async function clickNotification(n: ArtworkNotification) {
     // Mark as read locally and server-side
     notifications = notifications.map((item) =>
-      item.id === n.id ? { ...item, is_read: true } : item,
+      item.id === n.id ? { ...item, is_read: true } : item
     );
     if (!n.is_read) {
       unreadCount = Math.max(0, unreadCount - 1);
@@ -112,7 +114,7 @@
 
     // Navigate to the artwork page, with anchor for comment/rating section
     const anchor = n.type === 'comment' ? '#comments' : '#rating';
-    goto(`/artwork/${n.illustration_id}${anchor}`);
+    goto(resolve(`/artwork/${n.illustration_id}${anchor}`));
   }
 
   function handleClickOutside(e: MouseEvent) {
@@ -148,7 +150,7 @@
   <div id="notification-bell-container" class="relative">
     <button
       on:click={toggleDropdown}
-      class="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-900 transition-colors duration-200 hover:bg-gray-100"
+      class="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-900"
       aria-label={m.notifications_title()}
     >
       <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -248,7 +250,7 @@
         <!-- Footer -->
         <div class="border-t border-gray-100 px-4 py-2">
           <a
-            href="/notifications"
+            href={resolve('/notifications')}
             on:click={closeDropdown}
             class="block py-1 text-center text-xs font-medium text-gray-500 transition-colors hover:text-gray-700"
           >

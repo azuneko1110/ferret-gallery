@@ -2,8 +2,7 @@ import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createServerClient } from '$lib/supabase/server';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function readIllustrationId(request: Request): Promise<string> {
   let body: unknown;
@@ -26,9 +25,7 @@ export const GET: RequestHandler = async ({ locals, cookies }) => {
   }
 
   const supabase = createServerClient(cookies);
-  const { data, error: err } = await supabase
-    .from('favorites')
-    .select('illustration_id');
+  const { data, error: err } = await supabase.from('favorites').select('illustration_id');
 
   if (err) {
     console.error('favorites list failed:', err);
@@ -36,9 +33,7 @@ export const GET: RequestHandler = async ({ locals, cookies }) => {
   }
 
   return json({
-    favorites: (data ?? []).map(
-      (f: { illustration_id: string }) => f.illustration_id,
-    ),
+    favorites: (data ?? []).map((f: { illustration_id: string }) => f.illustration_id),
   });
 };
 

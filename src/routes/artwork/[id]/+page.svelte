@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { favorites } from '$lib/stores/favorites';
@@ -43,8 +44,8 @@
       viewer={{ user: data.user, role: data.role }}
       hasPrev={!!newerId}
       hasNext={!!olderId}
-      on:prev={() => newerId && goto(`/artwork/${newerId}`, { noScroll: true })}
-      on:next={() => olderId && goto(`/artwork/${olderId}`, { noScroll: true })}
+      on:prev={() => newerId && goto(resolve(`/artwork/${newerId}`), { noScroll: true })}
+      on:next={() => olderId && goto(resolve(`/artwork/${olderId}`), { noScroll: true })}
     />
   {/key}
 </div>

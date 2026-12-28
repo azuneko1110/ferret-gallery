@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { readDetails } from '$lib/details';
   import { favorites } from '$lib/stores/favorites';
   import { gallerySearch } from '$lib/stores/search';
@@ -53,17 +54,17 @@
 
   // ---- Tags ---------------------------------------------------------------
 
-  $: tagCounts = new Map<string, number>(Object.entries(counts));
+  const tagCounts = new Map<string, number>(Object.entries(counts));
 
   // Tags on (nearly) every work carry no information: keep them out of the
   // quick filters and off the cards. They stay available under "All tags".
-  $: ubiquitousTags = new Set(
+  const ubiquitousTags = new Set(
     collectionSize >= 5
       ? [...tagCounts].filter(([, c]) => c >= collectionSize * 0.8).map(([t]) => t)
       : []
   );
 
-  $: tagsByFrequency = [...tagCounts.entries()]
+  const tagsByFrequency = [...tagCounts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([t]) => t);
 
@@ -165,7 +166,7 @@
     openPanel = null;
   }
 
-  $: sortLabels = {
+  const sortLabels = {
     newest: m.gallery_sort_newest(),
     top: m.gallery_sort_top(),
     random: m.gallery_sort_random(),
@@ -294,11 +295,11 @@
   function openArtwork(image: Artwork) {
     loadDetails(image.id);
     rememberAspect(image.id);
-    const href = `/artwork/${image.id}`;
+
     const cardImg = cardImage(image.id);
 
     if (!canTransition() || !cardImg) {
-      pushState(href, { artworkId: image.id });
+      pushState(resolve('/artwork/[id]', { id: image.id }), { artworkId: image.id });
       return;
     }
     // The card image becomes the shared element; it hands its name over to
@@ -306,7 +307,7 @@
     cardImg.style.viewTransitionName = 'artwork-hero';
     document.startViewTransition(async () => {
       cardImg.style.viewTransitionName = '';
-      pushState(href, { artworkId: image.id });
+      pushState(resolve('/artwork/[id]', { id: image.id }), { artworkId: image.id });
       await tick();
     });
   }
@@ -315,7 +316,8 @@
     const target = sortedImages[openIndex + delta];
     if (!target) return;
     rememberAspect(target.id);
-    const go = () => replaceState(`/artwork/${target.id}`, { artworkId: target.id });
+    const go = () =>
+      replaceState(resolve('/artwork/[id]', { id: target.id }), { artworkId: target.id });
     if (!canTransition()) return go();
     document.startViewTransition(async () => {
       go();
@@ -657,7 +659,7 @@
       {#if collectionSize === 0}
         <p class="text-gray-600">{m.gallery_empty()}</p>
         {#if isLoggedIn && data?.role === 'admin'}
-          <a href="/upload" class="btn-primary mt-5 px-6">{m.gallery_upload_first()}</a>
+          <a href={resolve('/upload')} class="btn-primary mt-5 px-6">{m.gallery_upload_first()}</a>
         {/if}
       {:else}
         <p class="text-gray-600">{m.gallery_no_results()}</p>

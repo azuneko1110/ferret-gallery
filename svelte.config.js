@@ -5,7 +5,7 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 const config = {
   preprocess: vitePreprocess(),
   kit: {
-    adapter: adapter(),
+    adapter: adapter({ out: process.env.PLAYWRIGHT_BUILD === '1' ? 'build-e2e' : 'build' }),
   },
 };
 

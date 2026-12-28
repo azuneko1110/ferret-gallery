@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   const { data, error } = await createServerClient(cookies)
     .from('favorites')
     .select(
-      'illustrations(id, title, image_url, thumbnail_url, preview_url, description, tags, created_at)',
+      'illustrations(id, title, image_url, thumbnail_url, preview_url, description, tags, created_at)'
     );
 
   if (error) console.error('Favorites load failed:', error);

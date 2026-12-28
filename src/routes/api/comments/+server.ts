@@ -8,8 +8,7 @@ import {
   tooManyRequests,
 } from '$lib/server/rateLimit';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_COMMENT_LENGTH = 2000;
 
 interface CommentRow {
@@ -32,9 +31,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   const supabase = createServerClient(cookies);
   const { data, error: err } = await supabase
     .from('comments')
-    .select(
-      'id, illustration_id, user_id, content, created_at, updated_at',
-    )
+    .select('id, illustration_id, user_id, content, created_at, updated_at')
     .eq('illustration_id', illustrationId)
     .order('created_at', { ascending: true });
 
@@ -48,7 +45,13 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   }
 
   // Fetch author profiles for all comment user_ids (skip nulls)
-  const userIds = [...new Set(data.map((c: { user_id: string | null }) => c.user_id).filter((id): id is string => id !== null))];
+  const userIds = [
+    ...new Set(
+      data
+        .map((c: { user_id: string | null }) => c.user_id)
+        .filter((id): id is string => id !== null)
+    ),
+  ];
   const { data: profiles } = await supabase
     .from('profiles')
     .select('id, username')
@@ -59,7 +62,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
     profileMap.set(p.id, { username: p.username ?? '' });
   }
 
-  const comments: CommentRow[] = data.map((c: typeof data[0]) => {
+  const comments: CommentRow[] = data.map((c: (typeof data)[0]) => {
     const profile = c.user_id ? profileMap.get(c.user_id) : undefined;
     return {
       ...c,
@@ -203,10 +206,7 @@ export const DELETE: RequestHandler = async ({ request, locals, cookies }) => {
   }
 
   const supabase = createServerClient(cookies);
-  const { error: err } = await supabase
-    .from('comments')
-    .delete()
-    .eq('id', commentId);
+  const { error: err } = await supabase.from('comments').delete().eq('id', commentId);
 
   if (err) {
     console.error('comment delete failed:', err);

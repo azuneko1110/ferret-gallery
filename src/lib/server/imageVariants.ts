@@ -31,7 +31,7 @@ export function variantPath(storagePath: string, variant: VariantName): string {
 export async function resizeToWebp(
   input: Uint8Array,
   width: number,
-  quality: number,
+  quality: number
 ): Promise<Uint8Array> {
   return sharp(input, { failOn: 'error' })
     .rotate() // honour EXIF orientation before metadata is stripped
@@ -58,7 +58,7 @@ export async function storeVariants(
   supabase: SupabaseClient,
   storagePath: string,
   original: Uint8Array,
-  { upsert = false }: { upsert?: boolean } = {},
+  { upsert = false }: { upsert?: boolean } = {}
 ): Promise<StoredVariants> {
   const uploaded: string[] = [];
   const urls = {} as Record<VariantName, string>;
@@ -93,7 +93,7 @@ export async function storeVariants(
 export async function generateVariantsFor(
   supabase: SupabaseClient,
   storagePath: string,
-  options?: { upsert?: boolean },
+  options?: { upsert?: boolean }
 ): Promise<StoredVariants> {
   const { data, error } = await supabase.storage.from(BUCKET).download(storagePath);
   if (error || !data) throw error ?? new Error(`Could not download ${storagePath}`);

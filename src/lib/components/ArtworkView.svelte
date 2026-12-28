@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   /**
    * Immersive artwork view: a dark image stage plus an info / comments panel.
    * Used by the artwork page (mode="page") and the gallery lightbox
@@ -187,7 +188,7 @@
   let favPop = false;
   async function toggleFavorite() {
     if (!isLoggedIn) {
-      goto('/login');
+      goto(resolve('/login'));
       return;
     }
     const wasFav = isFavorited;
@@ -488,7 +489,10 @@
           </svg>
         </button>
       {:else}
-        <a href="/gallery" class="glass-btn w-auto gap-1.5 pl-2.5 pr-4 text-sm font-medium">
+        <a
+          href={resolve('/gallery')}
+          class="glass-btn w-auto gap-1.5 pl-2.5 pr-4 text-sm font-medium"
+        >
           <svg
             class="h-4 w-4"
             fill="none"
@@ -630,7 +634,7 @@
 
         {#if mode === 'overlay'}
           <a
-            href="/artwork/{artwork.id}"
+            href={resolve('/artwork/[id]', { id: artwork.id })}
             data-sveltekit-reload
             class="btn-icon ml-auto h-10 w-10"
             title={m.artwork_view_details()}
@@ -656,7 +660,7 @@
       <!-- Tags -->
       {#if artwork.tags.length > 0}
         <div class="mt-5 flex flex-wrap gap-1.5">
-          {#each artwork.tags as tag}
+          {#each artwork.tags as tag, i (i)}
             <span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600"
               >#{tag}</span
             >

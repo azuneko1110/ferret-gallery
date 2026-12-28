@@ -14,9 +14,11 @@
   let error = '';
 
   $: tags = Object.keys(tagWorks).sort(
-    (a, b) => tagWorks[b].length - tagWorks[a].length || a.localeCompare(b),
+    (a, b) => tagWorks[b].length - tagWorks[a].length || a.localeCompare(b)
   );
-  $: visibleTags = tags.filter((t) => !filter || t.toLowerCase().includes(filter.trim().toLowerCase()));
+  $: visibleTags = tags.filter(
+    (t) => !filter || t.toLowerCase().includes(filter.trim().toLowerCase())
+  );
 
   $: sources = [...selected].filter((t) => t !== target.trim());
   $: affected = new Set(sources.flatMap((t) => tagWorks[t] ?? [])).size;
@@ -27,7 +29,10 @@
   // (hanabe / hanabi). Cross-language pairs (snow / 雪) are left to the admin.
 
   function normalize(t: string) {
-    return t.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+    return t
+      .toLowerCase()
+      .replace(/[\s_-]+/g, ' ')
+      .trim();
   }
 
   function oneEditApart(a: string, b: string) {
@@ -58,7 +63,9 @@
     if (x === y) return true;
     if (x + 's' === y || y + 's' === x || x + 'es' === y || y + 'es' === x) return true;
     const latin = /^[a-z ]+$/;
-    return latin.test(x) && latin.test(y) && Math.min(x.length, y.length) >= 5 && oneEditApart(x, y);
+    return (
+      latin.test(x) && latin.test(y) && Math.min(x.length, y.length) >= 5 && oneEditApart(x, y)
+    );
   }
 
   $: suggestions = (() => {
@@ -94,7 +101,11 @@
 
   const submit: SubmitFunction = ({ cancel }) => {
     const list = sources.map((s) => `「${s}」`).join('、');
-    if (!confirm(m.admin_tags_confirm({ sources: list, target: target.trim(), count: String(affected) }))) {
+    if (
+      !confirm(
+        m.admin_tags_confirm({ sources: list, target: target.trim(), count: String(affected) })
+      )
+    ) {
       cancel();
       return;
     }
@@ -120,7 +131,9 @@
 <div>
   {#if suggestions.length > 0}
     <div class="mb-6">
-      <h3 class="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">{m.admin_tags_suggestions()}</h3>
+      <h3 class="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">
+        {m.admin_tags_suggestions()}
+      </h3>
       <ul class="flex flex-wrap gap-2">
         {#each suggestions as s (s.from + '→' + s.to)}
           <li>
@@ -130,11 +143,19 @@
               class="group inline-flex items-center gap-2 rounded-full border border-dashed border-gray-300 py-1 pl-3 pr-1 text-[13px] text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-900"
             >
               <span>{s.from} <span class="text-gray-400">({tagWorks[s.from].length})</span></span>
-              <svg class="h-3.5 w-3.5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg
+                class="h-3.5 w-3.5 text-gray-400"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6" />
               </svg>
               <span class="font-medium text-gray-900">{s.to}</span>
-              <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 group-hover:bg-gray-900 group-hover:text-white">
+              <span
+                class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 group-hover:bg-gray-900 group-hover:text-white"
+              >
                 {m.admin_tags_use()}
               </span>
             </button>
@@ -162,19 +183,31 @@
         {#each sources as s (s)}
           <button type="button" on:click={() => toggle(s)} class="chip chip-active gap-1.5 pr-2.5">
             {s}
-            <svg class="h-3 w-3 opacity-70" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <svg
+              class="h-3 w-3 opacity-70"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              viewBox="0 0 24 24"
+            >
               <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         {/each}
-        <button type="button" on:click={clearSelection} class="ml-1 text-xs text-gray-500 hover:text-gray-900">
+        <button
+          type="button"
+          on:click={clearSelection}
+          class="ml-1 text-xs text-gray-500 hover:text-gray-900"
+        >
           {m.admin_tags_clear()}
         </button>
       {/if}
     </div>
 
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <label for="merge-target" class="shrink-0 text-sm font-medium text-gray-700">{m.admin_tags_target()}</label>
+      <label for="merge-target" class="shrink-0 text-sm font-medium text-gray-700"
+        >{m.admin_tags_target()}</label
+      >
       <input
         id="merge-target"
         name="target"
@@ -214,7 +247,12 @@
       <circle cx="11" cy="11" r="7" />
       <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
     </svg>
-    <input type="search" bind:value={filter} placeholder={m.admin_tags_filter()} class="input-field rounded-full py-2 pl-9" />
+    <input
+      type="search"
+      bind:value={filter}
+      placeholder={m.admin_tags_filter()}
+      class="input-field rounded-full py-2 pl-9"
+    />
   </div>
 
   <div class="flex flex-wrap gap-1.5">

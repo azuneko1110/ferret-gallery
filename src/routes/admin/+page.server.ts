@@ -31,14 +31,14 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   }
 
   return {
-    profiles: err ? [] : data ?? [],
+    profiles: err ? [] : (data ?? []),
     canCreateUsers: !!env.SUPABASE_SERVICE_ROLE_KEY,
     tagWorks,
   };
 };
 
 export const actions: Actions = {
-  createUser: async ({ request, locals, cookies }) => {
+  createUser: async ({ request, locals }) => {
     if (!locals.user || locals.role !== 'admin') {
       return fail(403, { error: 'Admin access required.' });
     }
@@ -106,10 +106,7 @@ export const actions: Actions = {
     }
 
     if (data.user && role === 'admin') {
-      await admin
-        .from('profiles')
-        .update({ role: 'admin' })
-        .eq('id', data.user.id);
+      await admin.from('profiles').update({ role: 'admin' }).eq('id', data.user.id);
     }
 
     return { success: true };
@@ -160,7 +157,7 @@ export const actions: Actions = {
         formData
           .getAll('source')
           .map((v) => v.toString().trim())
-          .filter((v) => v.length > 0 && v !== target),
+          .filter((v) => v.length > 0 && v !== target)
       ),
     ];
 

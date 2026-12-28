@@ -19,11 +19,8 @@
   let hoverRating = 0;
 
   $: starSize = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
-  $: displayValue = interactive && hoverRating > 0
-    ? hoverRating
-    : interactive && userRating
-      ? userRating
-      : average;
+  $: displayValue =
+    interactive && hoverRating > 0 ? hoverRating : interactive && userRating ? userRating : average;
 
   function handleStarClick(rating: number, e: Event) {
     e.stopPropagation();
@@ -57,7 +54,13 @@
 
 {#if interactive}
   <!-- Interactive: clickable star buttons -->
-  <div class="flex items-center gap-1" on:mouseleave={handleStarLeave} role="radiogroup">
+  <div
+    class="flex items-center gap-1"
+    on:mouseleave={handleStarLeave}
+    role="radiogroup"
+    aria-label={m.rating_title()}
+    tabindex="-1"
+  >
     {#each Array(5) as _, i (i)}
       {@const starValue = i + 1}
       {@const filled = starValue <= displayValue}
@@ -65,14 +68,32 @@
         type="button"
         on:click={(e) => handleStarClick(starValue, e)}
         on:mouseenter={() => handleStarEnter(starValue)}
-        disabled={disabled}
-        class="{starSize} transition-transform hover:scale-110 {disabled ? 'cursor-default' : 'cursor-pointer'}"
+        {disabled}
+        class="{starSize} transition-transform hover:scale-110 {disabled
+          ? 'cursor-default'
+          : 'cursor-pointer'}"
         aria-label="{starValue} star{starValue > 1 ? 's' : ''}"
         role="radio"
+        tabindex={starValue === (userRating ?? 1) ? 0 : -1}
+        on:keydown={(e) => {
+          const direction = ['ArrowRight', 'ArrowDown'].includes(e.key)
+            ? 1
+            : ['ArrowLeft', 'ArrowUp'].includes(e.key)
+              ? -1
+              : 0;
+          if (!direction) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const next = (i + direction + 5) % 5;
+          e.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+          dispatchSelect(next + 1);
+        }}
         aria-checked={userRating === starValue}
       >
         <svg class="{starSize} {filled ? 'fill-amber-400' : 'fill-gray-300'}" viewBox="0 0 20 20">
-          <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
+          <path
+            d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z"
+          />
         </svg>
       </button>
     {/each}
@@ -87,16 +108,22 @@
         <div class="relative {starSize}">
           <!-- Base (empty) star -->
           <svg class="{starSize} fill-gray-300" viewBox="0 0 20 20">
-            <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
+            <path
+              d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z"
+            />
           </svg>
           {#if fill === 'full'}
             <svg class="absolute inset-0 {starSize} fill-amber-400" viewBox="0 0 20 20">
-              <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
+              <path
+                d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z"
+              />
             </svg>
           {:else if fill === 'half'}
             <div class="absolute inset-0 overflow-hidden" style="width: 50%;">
               <svg class="{starSize} fill-amber-400" viewBox="0 0 20 20">
-                <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
+                <path
+                  d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z"
+                />
               </svg>
             </div>
           {/if}

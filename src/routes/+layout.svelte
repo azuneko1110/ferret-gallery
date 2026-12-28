@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import '@fontsource-variable/geist';
   import '../app.css';
   import { onMount, tick } from 'svelte';
@@ -19,12 +20,14 @@
   $: displayName = data?.user?.username ?? '';
   $: initial = (displayName || '?').slice(0, 1).toUpperCase();
 
-  $: links = [
-    { href: '/gallery', label: m.nav_gallery(), show: true },
-    { href: '/favorites', label: m.nav_favorites(), show: isLoggedIn },
-    { href: '/upload', label: m.nav_upload(), show: isAdmin },
-    { href: '/admin', label: m.nav_admin(), show: isAdmin },
-  ].filter((l) => l.show);
+  $: links = (
+    [
+      { href: '/gallery', label: m.nav_gallery(), show: true },
+      { href: '/favorites', label: m.nav_favorites(), show: isLoggedIn },
+      { href: '/upload', label: m.nav_upload(), show: isAdmin },
+      { href: '/admin', label: m.nav_admin(), show: isAdmin },
+    ] as const
+  ).filter((l) => l.show);
 
   $: pathname = $page.url.pathname;
   function isActive(href: string, path: string) {
@@ -64,7 +67,8 @@
   let innerWidth = 0;
 
   function ensureOnGallery() {
-    if (!pathname.startsWith('/gallery')) goto('/gallery', { keepFocus: true, noScroll: true });
+    if (!pathname.startsWith('/gallery'))
+      goto(resolve('/gallery'), { keepFocus: true, noScroll: true });
   }
 
   async function openSearch() {
@@ -112,7 +116,12 @@
   });
 </script>
 
-<svelte:window bind:innerWidth on:click={handleWindowClick} on:keydown={handleKeydown} on:scroll|passive={handleScroll} />
+<svelte:window
+  bind:innerWidth
+  on:click={handleWindowClick}
+  on:keydown={handleKeydown}
+  on:scroll|passive={handleScroll}
+/>
 
 <div class="flex min-h-screen flex-col bg-gray-50">
   <header class="sticky top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4">
@@ -124,7 +133,7 @@
     >
       <!-- Brand: logo + lowercase wordmark -->
       <a
-        href="/gallery"
+        href={resolve('/gallery')}
         class="group flex items-center gap-2 justify-self-start rounded-full pr-2"
         aria-label="Ferret Gallery home"
       >
@@ -137,7 +146,9 @@
           <span class="text-[19px] font-bold tracking-[-0.04em] text-gray-900">
             ferret<span class="text-accent-500">.</span>
           </span>
-          <span class="mt-1 hidden text-[10px] font-medium uppercase tracking-[0.18em] text-gray-400 sm:block">
+          <span
+            class="mt-1 hidden text-[10px] font-medium uppercase tracking-[0.18em] text-gray-400 sm:block"
+          >
             illustrations
           </span>
         </span>
@@ -148,7 +159,7 @@
         {#each links as link (link.href)}
           {@const active = isActive(link.href, pathname)}
           <a
-            href={link.href}
+            href={resolve(link.href)}
             aria-current={active ? 'page' : undefined}
             class="group relative py-2 text-[15px] tracking-tight transition-colors duration-200 {active
               ? 'font-semibold text-gray-900'
@@ -166,7 +177,9 @@
       </div>
 
       <!-- Actions -->
-      <div class="flex min-w-0 items-center justify-end gap-0.5 justify-self-stretch md:justify-self-end">
+      <div
+        class="flex min-w-0 items-center justify-end gap-0.5 justify-self-stretch md:justify-self-end"
+      >
         <!-- Search (lg+: always-visible field) -->
         <label class="relative mr-1 hidden w-60 lg:block">
           <span class="sr-only">{m.gallery_search_placeholder()}</span>
@@ -203,11 +216,18 @@
           aria-label={m.nav_search()}
           title={m.nav_search()}
         >
-          <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+          <svg
+            class="h-[18px] w-[18px]"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            viewBox="0 0 24 24"
+          >
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
           </svg>
-          {#if $gallerySearch}<span class="absolute ml-5 -mt-5 h-2 w-2 rounded-full bg-accent-500"></span>{/if}
+          {#if $gallerySearch}<span class="absolute -mt-5 ml-5 h-2 w-2 rounded-full bg-accent-500"
+            ></span>{/if}
         </button>
 
         {#if isAdmin}
@@ -226,19 +246,39 @@
             aria-haspopup="menu"
             aria-expanded={openMenu === 'lang'}
           >
-            <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <svg
+              class="h-[18px] w-[18px]"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              viewBox="0 0 24 24"
+            >
               <circle cx="12" cy="12" r="9" />
-              <path stroke-linecap="round" d="M3 12h18M12 3c2.5 2.7 3.75 5.7 3.75 9S14.5 18.3 12 21c-2.5-2.7-3.75-5.7-3.75-9S9.5 5.7 12 3z" />
+              <path
+                stroke-linecap="round"
+                d="M3 12h18M12 3c2.5 2.7 3.75 5.7 3.75 9S14.5 18.3 12 21c-2.5-2.7-3.75-5.7-3.75-9S9.5 5.7 12 3z"
+              />
             </svg>
             {localeShort[getLocale()] ?? getLocale()}
           </button>
           {#if openMenu === 'lang'}
             <div class="menu-panel" role="menu">
-              {#each locales as lang}
-                <button type="button" role="menuitem" class="menu-item justify-between" on:click={() => switchLanguage(lang)}>
+              {#each locales as lang (lang)}
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="menu-item justify-between"
+                  on:click={() => switchLanguage(lang)}
+                >
                   {localeName(lang)}
                   {#if getLocale() === lang}
-                    <svg class="h-4 w-4 text-accent-500" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24">
+                    <svg
+                      class="h-4 w-4 text-accent-500"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.25"
+                      viewBox="0 0 24 24"
+                    >
                       <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
                   {/if}
@@ -257,13 +297,32 @@
           title={m.nav_theme_toggle()}
         >
           {#if $theme === 'dark'}
-            <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <svg
+              class="h-[18px] w-[18px]"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              viewBox="0 0 24 24"
+            >
               <circle cx="12" cy="12" r="4" />
-              <path stroke-linecap="round" d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4" />
+              <path
+                stroke-linecap="round"
+                d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"
+              />
             </svg>
           {:else}
-            <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M20.5 14.1A8.5 8.5 0 019.9 3.5a8.5 8.5 0 1010.6 10.6z" />
+            <svg
+              class="h-[18px] w-[18px]"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M20.5 14.1A8.5 8.5 0 019.9 3.5a8.5 8.5 0 1010.6 10.6z"
+              />
             </svg>
           {/if}
         </button>
@@ -292,8 +351,18 @@
                 <div class="my-1 h-px bg-gray-100"></div>
                 <form method="POST" action="/logout">
                   <button type="submit" role="menuitem" class="menu-item">
-                    <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 17l5-5-5-5M20 12H9M12 21H6a2 2 0 01-2-2V5a2 2 0 012-2h6" />
+                    <svg
+                      class="h-4 w-4 text-gray-400"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M15 17l5-5-5-5M20 12H9M12 21H6a2 2 0 01-2-2V5a2 2 0 012-2h6"
+                      />
                     </svg>
                     {m.nav_logout()}
                   </button>
@@ -302,7 +371,7 @@
             {/if}
           </div>
         {:else}
-          <a href="/login" class="btn-primary ml-1 h-9 px-4 sm:px-5">
+          <a href={resolve('/login')} class="btn-primary ml-1 h-9 px-4 sm:px-5">
             {m.nav_login()}
           </a>
         {/if}
@@ -323,11 +392,23 @@
             {#if isLoggedIn}
               {initial}
             {:else if openMenu === 'mobile'}
-              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <svg
+                class="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                viewBox="0 0 24 24"
+              >
                 <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             {:else}
-              <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <svg
+                class="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                viewBox="0 0 24 24"
+              >
                 <path stroke-linecap="round" d="M4 8h16M4 16h16" />
               </svg>
             {/if}
@@ -338,20 +419,29 @@
               {#each links as link (link.href)}
                 {@const active = isActive(link.href, pathname)}
                 <a
-                  href={link.href}
+                  href={resolve(link.href)}
                   role="menuitem"
                   aria-current={active ? 'page' : undefined}
-                  class="menu-item py-2.5 text-[15px] {active ? 'bg-gray-100 font-medium text-gray-900' : ''}"
+                  class="menu-item py-2.5 text-[15px] {active
+                    ? 'bg-gray-100 font-medium text-gray-900'
+                    : ''}"
                 >
                   {link.label}
-                  {#if active}<span class="ml-auto h-1.5 w-1.5 rounded-full bg-accent-500"></span>{/if}
+                  {#if active}<span class="ml-auto h-1.5 w-1.5 rounded-full bg-accent-500"
+                    ></span>{/if}
                 </a>
               {/each}
               {#if isAdmin}
-                <a href="/notifications" role="menuitem" class="menu-item py-2.5 text-[15px]">
+                <a
+                  href={resolve('/notifications')}
+                  role="menuitem"
+                  class="menu-item py-2.5 text-[15px]"
+                >
                   {m.notifications_title()}
                   {#if (data?.unreadNotifications ?? 0) > 0}
-                    <span class="ml-auto rounded-full bg-accent-500 px-1.5 text-[11px] font-semibold text-[#fff]">
+                    <span
+                      class="ml-auto rounded-full bg-accent-500 px-1.5 text-[11px] font-semibold text-[#fff]"
+                    >
                       {data.unreadNotifications}
                     </span>
                   {/if}
@@ -361,11 +451,12 @@
               <div class="my-2 h-px bg-gray-100"></div>
 
               <div class="flex items-center gap-1 px-1">
-                {#each locales as lang}
+                {#each locales as lang (lang)}
                   <button
                     type="button"
                     on:click={() => switchLanguage(lang)}
-                    class="flex-1 rounded-xl px-3 py-2 text-sm transition-colors {getLocale() === lang
+                    class="flex-1 rounded-xl px-3 py-2 text-sm transition-colors {getLocale() ===
+                    lang
                       ? 'bg-gray-100 font-medium text-gray-900'
                       : 'text-gray-500 hover:text-gray-900'}"
                   >
@@ -377,12 +468,18 @@
               {#if isLoggedIn}
                 <div class="my-2 h-px bg-gray-100"></div>
                 <div class="flex items-center gap-3 px-3 py-1.5">
-                  <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold text-white">
+                  <span
+                    class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold text-white"
+                  >
                     {initial}
                   </span>
-                  <span class="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{displayName}</span>
+                  <span class="min-w-0 flex-1 truncate text-sm font-medium text-gray-900"
+                    >{displayName}</span
+                  >
                   <form method="POST" action="/logout">
-                    <button type="submit" class="btn-secondary px-3 py-1.5 text-xs">{m.nav_logout()}</button>
+                    <button type="submit" class="btn-secondary px-3 py-1.5 text-xs"
+                      >{m.nav_logout()}</button
+                    >
                   </form>
                 </div>
               {/if}
@@ -393,8 +490,16 @@
 
       <!-- Compact search mode: the whole bar becomes a search field -->
       {#if searchOpen}
-        <div class="absolute inset-0 z-10 flex animate-pop-in items-center gap-2 rounded-full bg-white pl-4 pr-2 lg:hidden">
-          <svg class="h-[18px] w-[18px] shrink-0 text-gray-400" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <div
+          class="absolute inset-0 z-10 flex animate-pop-in items-center gap-2 rounded-full bg-white pl-4 pr-2 lg:hidden"
+        >
+          <svg
+            class="h-[18px] w-[18px] shrink-0 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            viewBox="0 0 24 24"
+          >
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
           </svg>
@@ -408,8 +513,19 @@
             placeholder={m.gallery_search_placeholder()}
             class="h-full min-w-0 flex-1 bg-transparent text-[15px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-search-cancel-button]:hidden"
           />
-          <button type="button" on:click={closeSearch} class="btn-icon shrink-0" aria-label={m.nav_search_close()}>
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <button
+            type="button"
+            on:click={closeSearch}
+            class="btn-icon shrink-0"
+            aria-label={m.nav_search_close()}
+          >
+            <svg
+              class="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              viewBox="0 0 24 24"
+            >
               <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>

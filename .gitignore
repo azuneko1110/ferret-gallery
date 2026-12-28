@@ -37,3 +37,8 @@ src/lib/paraglide
 
 # Server deployment secrets
 deploy/.env
+
+# Playwright
+/build-e2e/
+/test-results/
+/playwright-report/

@@ -51,7 +51,7 @@
 <div
   bind:this={grid}
   class="grid grid-cols-2 items-start gap-x-3 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 {mounted
-    ? 'auto-rows-[1px] grid-flow-row-dense'
+    ? 'grid-flow-row-dense auto-rows-[1px]'
     : 'gap-y-4 sm:gap-y-5'}"
 >
   {#each items as item, index (item.id)}

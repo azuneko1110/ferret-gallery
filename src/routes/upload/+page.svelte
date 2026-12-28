@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import * as m from '$lib/paraglide/messages';
   import { goto } from '$app/navigation';
   import { onDestroy } from 'svelte';
@@ -162,7 +163,7 @@
       await upload(selectedFile, { title, description: description || null, tags: tagsArray });
       uploadSuccess = true;
       resetForm();
-      setTimeout(() => goto('/gallery'), 1500);
+      setTimeout(() => goto(resolve('/gallery')), 1500);
     } catch (err) {
       uploadError = err instanceof Error ? err.message : 'Upload failed. Please try again.';
     } finally {
@@ -433,7 +434,7 @@
         </div>
 
         <div class="mt-auto flex gap-3 pt-6">
-          <a href="/gallery" class="btn-secondary flex-1 py-2.5">{m.upload_cancel()}</a>
+          <a href={resolve('/gallery')} class="btn-secondary flex-1 py-2.5">{m.upload_cancel()}</a>
           <button type="submit" disabled={isUploading} class="btn-primary flex-1 py-2.5">
             {#if isUploading}
               <span
