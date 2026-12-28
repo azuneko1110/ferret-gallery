@@ -1,3 +1,4 @@
 .svelte-kit
 src/lib/paraglide
 project.inlang
+eslint-suppressions.json
