@@ -1,33 +1,27 @@
 import { paraglideMiddleware } from '$lib/paraglide/server';
+import { getSessionUser } from '$lib/server/session';
 import { createServerClient } from '$lib/supabase/server';
 import type { Handle } from '@sveltejs/kit';
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const supabase = createServerClient(event.cookies);
-  const sessionCookie = event.cookies.get('sb-access-token');
-
   let userInfo = null;
   let role: 'user' | 'admin' | null = null;
 
-  if (sessionCookie) {
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser(sessionCookie);
+  const user = await getSessionUser(event.cookies);
+  if (user) {
+    // Created after the session check so it uses a freshly renewed token.
+    const supabase = createServerClient(event.cookies);
+    const [{ data: roleData }, { data: profileData }] = await Promise.all([
+      supabase.rpc('get_user_role'),
+      supabase.from('profiles').select('username').eq('id', user.id).maybeSingle(),
+    ]);
 
-    if (user && !error) {
-      const [{ data: roleData }, { data: profileData }] = await Promise.all([
-        supabase.rpc('get_user_role'),
-        supabase.from('profiles').select('username').eq('id', user.id).maybeSingle(),
-      ]);
-
-      userInfo = {
-        id: user.id,
-        email: user.email ?? '',
-        username: profileData?.username ?? user.email?.split('@')[0] ?? '',
-      };
-      role = (roleData as string) ?? 'user';
-    }
+    userInfo = {
+      id: user.id,
+      email: user.email ?? '',
+      username: profileData?.username ?? user.email?.split('@')[0] ?? '',
+    };
+    role = roleData === 'admin' ? 'admin' : 'user';
   }
 
   event.locals.user = userInfo;

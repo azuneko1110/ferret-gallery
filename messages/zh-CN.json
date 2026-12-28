@@ -103,6 +103,7 @@
   "comments_empty_error": "评论不能为空。",
   "comments_too_long": "评论不能超过2000个字符。",
   "comments_post_error": "评论发布失败，请重试。",
+  "comments_session_expired": "登录已过期，请重新登录后再评论。",
   "comments_delete_confirm": "确认删除这条评论？",
   "comments_delete_error": "删除评论失败，请重试。",
   "comments_edit_error": "保存编辑失败，请重试。",

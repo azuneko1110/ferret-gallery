@@ -26,8 +26,9 @@ function createFavoritesStore() {
       }
     },
     reset: () => set([]),
-    toggle: async (id: string) => {
-      if (!browser) return;
+    /** Resolves to false when the server refused and the change was rolled back. */
+    toggle: async (id: string): Promise<boolean> => {
+      if (!browser) return false;
 
       const isCurrentlyFavorite = current().includes(id);
 
@@ -46,6 +47,7 @@ function createFavoritesStore() {
         });
 
         if (!res.ok) throw new Error('request failed');
+        return true;
       } catch (err) {
         console.error('Could not update favourites:', err);
         if (isCurrentlyFavorite) {
@@ -53,6 +55,7 @@ function createFavoritesStore() {
         } else {
           update((favs) => favs.filter((f) => f !== id));
         }
+        return false;
       }
     },
     isFavorite: (id: string) => current().includes(id),

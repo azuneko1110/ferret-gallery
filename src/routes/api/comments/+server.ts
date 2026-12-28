@@ -92,6 +92,12 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
     throw error(400, 'Comment is too long.');
   }
 
+  // The page was showing a signed-in user but the session has ended: refuse
+  // rather than silently posting the comment as anonymous.
+  if ((body as { asUser?: unknown })?.asUser === true && !locals.user) {
+    throw error(401, 'Sign in required.');
+  }
+
   const supabase = createServerClient(cookies);
   const insertData: { illustration_id: string; content: string; user_id?: string } = {
     illustration_id: illustrationId,

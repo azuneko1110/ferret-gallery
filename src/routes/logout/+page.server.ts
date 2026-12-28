@@ -1,12 +1,13 @@
 import type { Actions } from './$types';
 import { redirect } from '@sveltejs/kit';
+import { ACCESS_COOKIE, clearSessionCookies } from '$lib/server/session';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const actions: Actions = {
   default: async ({ cookies }) => {
-    const accessToken = cookies.get('sb-access-token');
+    const accessToken = cookies.get(ACCESS_COOKIE);
 
     // The server client only attaches the token as a request header, it never
     // holds a session, so `auth.signOut()` has nothing to revoke and the JWT
@@ -27,7 +28,7 @@ export const actions: Actions = {
       }
     }
 
-    cookies.delete('sb-access-token', { path: '/' });
+    clearSessionCookies(cookies);
     throw redirect(303, '/');
   },
 };

@@ -60,10 +60,8 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle(),
-    supabase
-      .from('favorites')
-      .select('id', { count: 'exact', head: true })
-      .eq('illustration_id', artwork.id),
+    // RLS hides other users' favourites, so the total comes from a function.
+    supabase.rpc('get_favorite_count', { p_illustration_id: artwork.id }),
     loadComments(),
     supabase.from('ratings').select('rating').eq('illustration_id', artwork.id),
     // Rating authorship is not readable through the data API; a server-side
@@ -72,6 +70,8 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
       ? supabase.rpc('get_user_rating', { p_illustration_id: artwork.id })
       : Promise.resolve({ data: null }),
   ]);
+
+  if (favResult.error) console.error('favorite count failed:', favResult.error);
 
   let ratingAverage = 0;
   let ratingCount = 0;
@@ -88,7 +88,7 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
     artwork,
     prevId: prevResult.data?.id ?? null,
     nextId: nextResult.data?.id ?? null,
-    favoriteCount: favResult.count ?? 0,
+    favoriteCount: (favResult.data as number | null) ?? 0,
     comments,
     user: locals.user,
     role: locals.role,

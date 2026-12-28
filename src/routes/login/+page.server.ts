@@ -1,7 +1,7 @@
 import type { Actions } from './$types';
 import { createServerClient } from '$lib/supabase/server';
 import { fail, redirect } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { setSessionCookies } from '$lib/server/session';
 
 const FAKE_DOMAIN = 'ferretgallery.local';
 
@@ -34,13 +34,7 @@ export const actions: Actions = {
     }
 
     if (data.session) {
-      cookies.set('sb-access-token', data.session.access_token, {
-        path: '/',
-        maxAge: 3600,
-        sameSite: 'lax',
-        httpOnly: true,
-        secure: !dev,
-      });
+      setSessionCookies(cookies, data.session);
       throw redirect(303, '/');
     }
 

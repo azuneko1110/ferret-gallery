@@ -270,6 +270,15 @@
     }
   }
 
+  function handleDetailsChange(e: CustomEvent<{ id: string; details: ArtworkDetails }>) {
+    const { id, details } = e.detail;
+    detailsCache = { ...detailsCache, [id]: details };
+    ratingAggregates = {
+      ...ratingAggregates,
+      [id]: { average: details.ratingAverage, count: details.ratingCount },
+    };
+  }
+
   function prefetchNeighbour(index: number) {
     const img = sortedImages[index];
     if (!img) return;
@@ -649,6 +658,7 @@
         on:prev={() => step(-1)}
         on:next={() => step(1)}
         on:close={closeArtwork}
+        on:detailschange={handleDetailsChange}
       />
     {/key}
   </div>
