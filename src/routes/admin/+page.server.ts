@@ -19,19 +19,14 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   // caller itself, so ordinary signed-in users cannot read roles at all.
   const [{ data, error: err }, { data: tagRows }] = await Promise.all([
     supabase.rpc('admin_list_profiles'),
-    supabase.from('illustrations').select('id, tags'),
+    supabase.rpc('admin_tag_works'),
   ]);
 
   // tag -> ids of the works that carry it (counts and merge previews).
-  const tagWorks: Record<string, string[]> = {};
-  for (const row of tagRows ?? []) {
-    for (const tag of (row.tags as string[] | null) ?? []) {
-      (tagWorks[tag] ??= []).push(row.id as string);
-    }
-  }
+  const tagWorks: Record<string, string[]> = tagRows ?? {};
 
   return {
-    profiles: err ? [] : data ?? [],
+    profiles: err ? [] : (data ?? []),
     canCreateUsers: !!env.SUPABASE_SERVICE_ROLE_KEY,
     tagWorks,
   };
@@ -106,10 +101,7 @@ export const actions: Actions = {
     }
 
     if (data.user && role === 'admin') {
-      await admin
-        .from('profiles')
-        .update({ role: 'admin' })
-        .eq('id', data.user.id);
+      await admin.from('profiles').update({ role: 'admin' }).eq('id', data.user.id);
     }
 
     return { success: true };
@@ -160,7 +152,7 @@ export const actions: Actions = {
         formData
           .getAll('source')
           .map((v) => v.toString().trim())
-          .filter((v) => v.length > 0 && v !== target),
+          .filter((v) => v.length > 0 && v !== target)
       ),
     ];
 
@@ -172,38 +164,14 @@ export const actions: Actions = {
     }
 
     const supabase = createServerClient(cookies);
-    const { data: rows, error: selectError } = await supabase
-      .from('illustrations')
-      .select('id, tags')
-      .overlaps('tags', sources);
-
-    if (selectError) {
-      console.error('mergeTags select failed:', selectError);
-      return fail(500, { tagError: 'Could not read illustrations.' });
+    const { data: updated, error: mergeError } = await supabase.rpc('admin_merge_tags', {
+      p_sources: sources,
+      p_target: target,
+    });
+    if (mergeError) {
+      console.error('mergeTags failed:', mergeError);
+      return fail(500, { tagError: 'Could not confirm the merge. Refresh and check the tags.' });
     }
-
-    let updated = 0;
-    for (const row of rows ?? []) {
-      const tags = [
-        ...new Set(((row.tags as string[]) ?? []).map((t) => (sources.includes(t) ? target : t))),
-      ];
-      // .select() so a write silently blocked by RLS shows up as zero rows.
-      const { data: changed, error: updateError } = await supabase
-        .from('illustrations')
-        .update({ tags })
-        .eq('id', row.id)
-        .select('id');
-
-      if (updateError || !changed || changed.length === 0) {
-        console.error('mergeTags update failed:', updateError);
-        return fail(500, {
-          tagError: `Stopped after updating ${updated} illustration(s): an update was rejected.`,
-          updated,
-        });
-      }
-      updated += 1;
-    }
-
     return { tagSuccess: true, updated };
   },
 };

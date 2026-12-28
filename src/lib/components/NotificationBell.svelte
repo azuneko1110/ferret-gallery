@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { pollWhileVisible } from '$lib/notificationPolling';
   import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
   import * as m from '$lib/paraglide/messages';
@@ -11,7 +12,6 @@
   let dropdownOpen = false;
   let notifications: any[] = [];
   let isLoading = false;
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
 
   function formatRelative(ts: string): string {
     const now = Date.now();
@@ -40,12 +40,12 @@
     return String(count);
   }
 
-  async function fetchUnreadCount() {
+  async function fetchUnreadCount(signal: AbortSignal) {
     try {
-      const res = await fetch('/api/notifications?count=true');
+      const res = await fetch('/api/notifications?count=true', { signal });
       if (res.ok) {
         const body = await res.json();
-        unreadCount = body?.unreadCount ?? 0;
+        if (!signal.aborted) unreadCount = body?.unreadCount ?? 0;
       }
     } catch {
       // non-critical
@@ -98,7 +98,7 @@
   async function clickNotification(n: any) {
     // Mark as read locally and server-side
     notifications = notifications.map((item) =>
-      item.id === n.id ? { ...item, is_read: true } : item,
+      item.id === n.id ? { ...item, is_read: true } : item
     );
     if (!n.is_read) {
       unreadCount = Math.max(0, unreadCount - 1);
@@ -130,8 +130,7 @@
     if (browser && isAdmin) {
       document.addEventListener('click', handleClickOutside);
       document.addEventListener('keydown', handleKeydown);
-      // Poll for new notifications every 30 seconds
-      pollTimer = setInterval(fetchUnreadCount, 30000);
+      return pollWhileVisible(fetchUnreadCount);
     }
   });
 
@@ -139,7 +138,6 @@
     if (browser) {
       document.removeEventListener('click', handleClickOutside);
       document.removeEventListener('keydown', handleKeydown);
-      if (pollTimer) clearInterval(pollTimer);
     }
   });
 </script>
@@ -148,7 +146,7 @@
   <div id="notification-bell-container" class="relative">
     <button
       on:click={toggleDropdown}
-      class="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-900 transition-colors duration-200 hover:bg-gray-100"
+      class="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-900"
       aria-label={m.notifications_title()}
     >
       <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
