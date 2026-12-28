@@ -28,7 +28,9 @@ beforeEach(() => {
         });
       });
     }
-    return jsonResponse(table === 'ratings' ? RATINGS : [ARTWORK]);
+    return jsonResponse(
+      table === 'ratings' ? RATINGS : { images: [ARTWORK], total: 1, tagCounts: {} }
+    );
   });
 });
 afterEach(() => {
@@ -48,6 +50,8 @@ async function loadGallery() {
 it('returns artworks with their ratings', async () => {
   expect(await loadGallery()).toEqual({
     images: [ARTWORK],
+    total: 1,
+    tagCounts: {},
     loadError: false,
     ratingAggregates: { [ARTWORK.id]: { average: 4.5, count: 2 } },
   });
@@ -57,7 +61,13 @@ it.each(['refused', 'hanging'] as const)(
   'shows the load error within 5 seconds when Supabase is unreachable (%s)',
   async (outage) => {
     state = { illustrations: outage, ratings: outage };
-    expect(await loadGallery()).toEqual({ images: [], loadError: true, ratingAggregates: {} });
+    expect(await loadGallery()).toEqual({
+      images: [],
+      total: 0,
+      tagCounts: {},
+      loadError: true,
+      ratingAggregates: {},
+    });
     expect(hanging).toEqual(new Set());
   }
 );
@@ -68,6 +78,8 @@ it.each(['refused', 'hanging'] as const)(
     state.ratings = outage;
     expect(await loadGallery()).toEqual({
       images: [ARTWORK],
+      total: 1,
+      tagCounts: {},
       loadError: false,
       ratingAggregates: {},
     });

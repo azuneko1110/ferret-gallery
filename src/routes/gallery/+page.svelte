@@ -20,10 +20,18 @@
   const QUICK_TAG_LIMIT = 12;
   const sortModes: SortMode[] = ['newest', 'top', 'random'];
 
-  const { images, loadError } = data;
+  const { total: collectionSize, loadError, tagCounts: counts } = data;
+  let images: Artwork[] = data.images;
+  let total = collectionSize;
+  let offset = images.length;
+  let loading = false;
+  let pageFailed = false;
+  let request: AbortController | undefined;
+  let debounce: ReturnType<typeof setTimeout>;
+  let activeFilters = '';
+  let seed = '';
   let selectedTags: Set<string> = new Set();
   let sortMode: SortMode = 'newest';
-  let shuffleOrder: Map<string, number> = new Map();
 
   // Kept locally so ratings given in the lightbox update the cards.
   let ratingAggregates = data.ratingAggregates;
@@ -37,22 +45,21 @@
   onMount(() => {
     if (isLoggedIn) favorites.init();
     return () => {
+      clearTimeout(debounce);
+      request?.abort();
       document.documentElement.style.overflow = '';
     };
   });
 
   // ---- Tags ---------------------------------------------------------------
 
-  $: tagCounts = images.reduce((acc, img) => {
-    for (const t of img.tags) acc.set(t, (acc.get(t) ?? 0) + 1);
-    return acc;
-  }, new Map<string, number>());
+  $: tagCounts = new Map<string, number>(Object.entries(counts));
 
   // Tags on (nearly) every work carry no information: keep them out of the
   // quick filters and off the cards. They stay available under "All tags".
   $: ubiquitousTags = new Set(
-    images.length >= 5
-      ? [...tagCounts].filter(([, c]) => c >= images.length * 0.8).map(([t]) => t)
+    collectionSize >= 5
+      ? [...tagCounts].filter(([, c]) => c >= collectionSize * 0.8).map(([t]) => t)
       : []
   );
 
@@ -88,33 +95,71 @@
   // ---- Filter + sort ------------------------------------------------------
 
   $: query = $gallerySearch.trim().toLowerCase();
-  $: filteredImages = images.filter((img) => {
-    const matchesSearch =
-      query === '' ||
-      img.title.toLowerCase().includes(query) ||
-      img.tags.some((tag) => tag.toLowerCase().includes(query));
-    const matchesTag =
-      selectedTags.size === 0 || [...selectedTags].every((t) => img.tags.includes(t));
-    return matchesSearch && matchesTag;
-  });
+  $: sortedImages = images;
+  $: if (browser) changeFilters(query, selectedTags, sortMode, seed);
 
-  $: sortedImages = (() => {
-    const list = [...filteredImages];
-    if (sortMode === 'top') {
-      list.sort((a, b) => {
-        const ra = ratingAggregates[a.id];
-        const rb = ratingAggregates[b.id];
-        return (rb?.average ?? 0) - (ra?.average ?? 0) || (rb?.count ?? 0) - (ra?.count ?? 0);
-      });
-    } else if (sortMode === 'random') {
-      list.sort((a, b) => (shuffleOrder.get(a.id) ?? 0) - (shuffleOrder.get(b.id) ?? 0));
+  function changeFilters(q: string, tags: Set<string>, sort: SortMode, shuffle: string) {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    for (const tag of tags) params.append('tag', tag);
+    if (sort !== 'newest') params.set('sort', sort);
+    if (sort === 'random') params.set('seed', shuffle);
+    const key = params.toString();
+    if (key === activeFilters) return;
+    activeFilters = key;
+    request?.abort();
+    clearTimeout(debounce);
+    offset = 0;
+    loading = true;
+    pageFailed = false;
+    images = [];
+    total = 0;
+    debounce = setTimeout(() => fetchPage(), q ? 220 : 0);
+  }
+
+  async function fetchPage() {
+    if (request && !request.signal.aborted) return;
+    const controller = new AbortController();
+    request = controller;
+    loading = true;
+    pageFailed = false;
+    const params = new URLSearchParams(activeFilters);
+    params.set('offset', String(offset));
+    try {
+      const res = await fetch('/api/gallery?' + params, { signal: controller.signal });
+      if (!res.ok) throw new Error('Gallery unavailable');
+      const pageData = (await res.json()) as typeof data;
+      if (controller.signal.aborted) return;
+      const known = new Set(images.map((img) => img.id));
+      images = [...images, ...pageData.images.filter((img) => !known.has(img.id))];
+      offset += pageData.images.length;
+      total = pageData.total;
+      ratingAggregates = { ...ratingAggregates, ...pageData.ratingAggregates };
+    } catch {
+      if (!controller.signal.aborted) pageFailed = true;
+    } finally {
+      if (request === controller) {
+        request = undefined;
+        if (!controller.signal.aborted) loading = false;
+      }
     }
-    return list;
-  })();
+  }
+
+  function observeEnd(node: HTMLElement) {
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !loading && !pageFailed && offset < total) fetchPage();
+      },
+      { rootMargin: '600px' }
+    );
+    observer.observe(node);
+    return { destroy: () => observer.disconnect() };
+  }
 
   function setSort(mode: SortMode) {
     if (mode === 'random') {
-      shuffleOrder = new Map(images.map((img) => [img.id, Math.random()]));
+      seed = String(Math.random());
     }
     sortMode = mode;
     openPanel = null;
@@ -185,6 +230,12 @@
     loadDetails(openId);
     prefetchNeighbour(openIndex - 1);
     prefetchNeighbour(openIndex + 1);
+    extendLightbox(openIndex);
+  }
+
+  function extendLightbox(index: number) {
+    if (index >= 0 && index >= images.length - 3 && offset < total && !loading && !pageFailed)
+      fetchPage();
   }
 
   $: if (browser) document.documentElement.style.overflow = current ? 'hidden' : '';
@@ -317,9 +368,9 @@
       </h1>
       <p class="mt-3 text-[15px] text-gray-500">
         {m.home_subtitle()}
-        {#if images.length > 0}
+        {#if collectionSize > 0}
           <span class="mx-1.5 text-gray-300">·</span>
-          <span class="tabular-nums">{m.gallery_count({ count: images.length })}</span>
+          <span class="tabular-nums">{m.gallery_count({ count: collectionSize })}</span>
         {/if}
       </p>
     </div>
@@ -327,7 +378,7 @@
 </section>
 
 <!-- Sticky filter bar -->
-{#if !loadError && images.length > 0}
+{#if !loadError && collectionSize > 0}
   <div class="sticky top-[68px] z-40 sm:top-[72px]">
     <!-- Background lives on its own layer: a backdrop-filter on the bar itself
          would trap the mobile tag sheet (position: fixed) inside it. -->
@@ -546,7 +597,7 @@
 <section class="mx-auto max-w-7xl px-4 pb-16 pt-2 sm:px-6 lg:px-8">
   {#if hasFilters}
     <div class="mb-4 flex items-center gap-2 text-sm text-gray-500">
-      <span class="tabular-nums">{m.gallery_results({ count: sortedImages.length })}</span>
+      <span class="tabular-nums">{m.gallery_results({ count: total })}</span>
       <span class="text-gray-300">·</span>
       <button
         type="button"
@@ -582,7 +633,7 @@
         >{m.image_retry()}</button
       >
     </div>
-  {:else if sortedImages.length === 0}
+  {:else if !loading && !pageFailed && sortedImages.length === 0}
     <div class="flex flex-col items-center py-24 text-center">
       <div
         class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400"
@@ -594,7 +645,7 @@
           stroke-width="1.75"
           viewBox="0 0 24 24"
         >
-          {#if images.length === 0}
+          {#if collectionSize === 0}
             <rect x="3" y="4" width="18" height="16" rx="2" />
             <path stroke-linecap="round" d="M3 16l5-5 4 4 3-3 6 6M15 9h.01" />
           {:else}
@@ -603,7 +654,7 @@
           {/if}
         </svg>
       </div>
-      {#if images.length === 0}
+      {#if collectionSize === 0}
         <p class="text-gray-600">{m.gallery_empty()}</p>
         {#if isLoggedIn && data?.role === 'admin'}
           <a href="/upload" class="btn-primary mt-5 px-6">{m.gallery_upload_first()}</a>
@@ -629,6 +680,18 @@
         on:cardClick={() => openArtwork(image)}
       />
     </MasonryGrid>
+    <div class="mt-6 text-center" aria-live="polite">
+      {#if loading}
+        <p>{m.gallery_loading()}</p>
+      {:else if pageFailed}
+        <p>{m.gallery_error()}</p>
+        <button class="btn-secondary" on:click={fetchPage}>{m.image_retry()}</button>
+      {:else if offset < total}
+        <button use:observeEnd class="btn-secondary" on:click={fetchPage}
+          >{m.gallery_load_more()}</button
+        >
+      {/if}
+    </div>
   {/if}
 </section>
 
@@ -649,7 +712,7 @@
         viewer={{ user: data?.user ?? null, role: data?.role ?? null }}
         hasPrev={openIndex > 0}
         hasNext={openIndex >= 0 && openIndex < sortedImages.length - 1}
-        position={openIndex >= 0 ? `${openIndex + 1} / ${sortedImages.length}` : ''}
+        position={openIndex >= 0 ? `${openIndex + 1} / ${total}` : ''}
         aspect={aspects[current.id] ?? null}
         on:prev={() => step(-1)}
         on:next={() => step(1)}
