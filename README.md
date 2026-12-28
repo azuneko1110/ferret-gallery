@@ -32,6 +32,14 @@ npm run dev
 npm run build
 ```
 
+## Tests
+
+```bash
+npm test
+```
+
+The tests cover server code and database permissions. Every migration is replayed in an in-memory Postgres, so they need neither Docker nor a Supabase project. CI runs the build, type check, tests and a dependency audit on each pull request.
+
 ## Deployment
 
 The app runs as a Docker container on the self-hosted server, behind Caddy.
