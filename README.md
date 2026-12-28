@@ -86,7 +86,7 @@ src/
 │   ├── components/             # ArtworkView, MasonryGrid, ThumbnailCard, ...
 │   ├── server/imageVariants.ts # sharp-based thumbnail/preview generation
 │   ├── stores/                 # favorites, search, theme, visitorId
-│   ├── supabase/               # browser, server and admin clients
+│   ├── supabase/               # server and admin clients
 │   └── utils/imageUrl.ts
 ├── routes/
 │   ├── gallery/  artwork/[id]/  favorites/  notifications/

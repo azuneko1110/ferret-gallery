@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages';
-  import ferretLogo from '../../assets/ferret_logo.png';
+  import ferretLogo from '../../assets/ferret_logo.webp';
 
   export let form;
   let isLoading = false;

@@ -2,8 +2,6 @@
   import * as m from '$lib/paraglide/messages';
   import { goto } from '$app/navigation';
   import { fade } from 'svelte/transition';
-  import { onMount } from 'svelte';
-  import { supabase } from '$lib/supabase/client';
 
   let title = '';
   let tags = '';
@@ -30,19 +28,9 @@
   const MAX_TAG_LENGTH = 50;
 
   // ---- Tag helper: reuse existing tags instead of creating near-duplicates.
-  let existingTags: { tag: string; count: number }[] = [];
+  export let data;
+  $: existingTags = data.existingTags;
   let isDragging = false;
-
-  onMount(async () => {
-    const { data } = await supabase.from('illustrations').select('tags');
-    const counts = new Map<string, number>();
-    for (const row of data ?? []) {
-      for (const t of (row.tags as string[]) ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
-    }
-    existingTags = [...counts]
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
-  });
 
   $: parsedTags = tags
     .split(',')
