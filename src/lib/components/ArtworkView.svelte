@@ -27,7 +27,13 @@
   /** Known aspect ratio (w / h), e.g. read from the grid thumbnail. */
   export let aspect: number | null = null;
 
-  const dispatch = createEventDispatcher<{ prev: void; next: void; close: void }>();
+  const dispatch = createEventDispatcher<{
+    prev: void;
+    next: void;
+    close: void;
+    /** The visitor changed something; lets the gallery keep its cache current. */
+    detailschange: { id: string; details: ArtworkDetails };
+  }>();
 
   $: isLoggedIn = !!viewer.user;
   $: isFavorited = $favorites.includes(artwork.id);
@@ -156,6 +162,14 @@
     detailsReady = true;
   }
 
+  function notifyDetailsChange() {
+    if (!detailsReady) return;
+    dispatch('detailschange', {
+      id: artwork.id,
+      details: { favoriteCount: favCount, comments, ratingAverage, ratingCount, userRating },
+    });
+  }
+
   let favPop = false;
   async function toggleFavorite() {
     if (!isLoggedIn) {
@@ -167,8 +181,10 @@
       favPop = true;
       setTimeout(() => (favPop = false), 400);
     }
-    await favorites.toggle(artwork.id);
+    const saved = await favorites.toggle(artwork.id);
+    if (!saved) return;
     favCount = Math.max(0, wasFav ? favCount - 1 : favCount + 1);
+    notifyDetailsChange();
   }
 
   let isSubmittingRating = false;
@@ -198,6 +214,7 @@
       userRating = body.rating;
       ratingAverage = body.aggregate.average;
       ratingCount = body.aggregate.count;
+      notifyDetailsChange();
     } catch {
       ratingError = m.rating_error();
     } finally {
@@ -254,8 +271,12 @@
       const res = await fetch('/api/comments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ illustrationId: artwork.id, content: trimmed }),
+        body: JSON.stringify({ illustrationId: artwork.id, content: trimmed, asUser: isLoggedIn }),
       });
+      if (res.status === 401) {
+        postError = m.comments_session_expired();
+        return;
+      }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         postError = body?.message || m.comments_post_error();
@@ -263,6 +284,7 @@
       }
       const { comment } = await res.json();
       comments = [...comments, comment];
+      notifyDetailsChange();
       commentText = '';
     } catch {
       postError = m.comments_post_error();
@@ -303,6 +325,7 @@
       comments = comments.map((c) =>
         c.id === commentId ? { ...c, content: comment.content, updated_at: comment.updated_at } : c,
       );
+      notifyDetailsChange();
       cancelEdit();
     } catch {
       editError = m.comments_edit_error();
@@ -324,17 +347,20 @@
         return;
       }
       comments = comments.filter((c) => c.id !== commentId);
+      notifyDetailsChange();
     } catch {
       alert(m.comments_delete_error());
     }
   }
 
+  // Mirrors the database policies: only authors edit, admins delete anything
+  // (including anonymous comments).
   function canEdit(comment: ArtworkComment) {
-    return (
-      isLoggedIn &&
-      comment.user_id !== null &&
-      (viewer.user?.id === comment.user_id || viewer.role === 'admin')
-    );
+    return !!viewer.user && viewer.user.id === comment.user_id;
+  }
+
+  function canDelete(comment: ArtworkComment) {
+    return canEdit(comment) || viewer.role === 'admin';
   }
 
   function initials(username: string) {
@@ -640,11 +666,13 @@
                     </div>
                   {:else}
                     <p class="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-700">{comment.content}</p>
-                    {#if canEdit(comment)}
+                    {#if canDelete(comment)}
                       <div class="mt-1.5 flex gap-3">
-                        <button type="button" on:click={() => startEdit(comment)} class="text-xs font-medium text-gray-400 hover:text-gray-700">
-                          {m.comments_edit()}
-                        </button>
+                        {#if canEdit(comment)}
+                          <button type="button" on:click={() => startEdit(comment)} class="text-xs font-medium text-gray-400 hover:text-gray-700">
+                            {m.comments_edit()}
+                          </button>
+                        {/if}
                         <button type="button" on:click={() => deleteComment(comment.id)} class="text-xs font-medium text-gray-400 hover:text-red-600">
                           {m.comments_delete()}
                         </button>

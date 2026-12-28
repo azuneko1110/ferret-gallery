@@ -1,0 +1,92 @@
+import { createClient, type Session, type User } from '@supabase/supabase-js';
+import type { Cookies } from '@sveltejs/kit';
+import { dev } from '$app/environment';
+import { createServerClient } from '$lib/supabase/server';
+
+export const ACCESS_COOKIE = 'sb-access-token';
+export const REFRESH_COOKIE = 'sb-refresh-token';
+
+const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
+/** Drop the access cookie a little early, so an expiring token is never used. */
+const EXPIRY_MARGIN = 60;
+/** How long a refresh result is shared with requests still sending the old cookie. */
+const REUSE_MS = 10_000;
+
+const cookieOptions = { path: '/', sameSite: 'lax', httpOnly: true, secure: !dev } as const;
+
+export function setSessionCookies(cookies: Cookies, session: Session) {
+  cookies.set(ACCESS_COOKIE, session.access_token, {
+    ...cookieOptions,
+    maxAge: Math.max(session.expires_in - EXPIRY_MARGIN, EXPIRY_MARGIN),
+  });
+  cookies.set(REFRESH_COOKIE, session.refresh_token, {
+    ...cookieOptions,
+    maxAge: REFRESH_MAX_AGE,
+  });
+}
+
+export function clearSessionCookies(cookies: Cookies) {
+  cookies.delete(ACCESS_COOKIE, { path: '/' });
+  cookies.delete(REFRESH_COOKIE, { path: '/' });
+}
+
+function isRejected(status: number | undefined) {
+  return status !== undefined && status >= 400 && status < 500 && status !== 429;
+}
+
+type RefreshResult = { session: Session | null; rejected: boolean };
+
+// Refresh tokens are single-use, and a page often sends several requests at
+// once, so requests carrying the same token share one refresh.
+const refreshes = new Map<string, Promise<RefreshResult>>();
+
+function refresh(token: string): Promise<RefreshResult> {
+  const pending = refreshes.get(token);
+  if (pending) return pending;
+
+  const result = (async () => {
+    const supabase = createClient(
+      import.meta.env.VITE_SUPABASE_URL,
+      import.meta.env.VITE_SUPABASE_ANON_KEY,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const { data, error } = await supabase.auth.refreshSession({ refresh_token: token });
+    if (error) console.error('Session refresh failed:', error.message);
+    return { session: data.session, rejected: isRejected(error?.status) };
+  })();
+
+  refreshes.set(token, result);
+  const forget = () => refreshes.delete(token);
+  result.then(({ session }) => {
+    if (session) setTimeout(forget, REUSE_MS);
+    else forget();
+  }, forget);
+  return result;
+}
+
+/**
+ * Returns the signed-in user, renewing the session when the access token is
+ * missing or no longer accepted. Cookies are only cleared when Supabase rejects
+ * the session, not when it is temporarily unreachable.
+ */
+export async function getSessionUser(cookies: Cookies): Promise<User | null> {
+  const accessToken = cookies.get(ACCESS_COOKIE);
+  if (accessToken) {
+    const { data, error } = await createServerClient(cookies).auth.getUser(accessToken);
+    if (data.user && !error) return data.user;
+    if (!isRejected(error?.status)) return null;
+  }
+
+  const refreshToken = cookies.get(REFRESH_COOKIE);
+  if (refreshToken) {
+    const { session, rejected } = await refresh(refreshToken);
+    if (session) {
+      setSessionCookies(cookies, session);
+      return session.user;
+    }
+    if (!rejected) return null;
+  }
+
+  if (accessToken || refreshToken) clearSessionCookies(cookies);
+  return null;
+}
